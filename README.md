@@ -1,59 +1,82 @@
-# Twigly 홈페이지
+<p align="center">
+  <img src="dist/assets/brand/twigly-logo-mark.png" alt="Twigly 로고" width="88">
+</p>
 
-[공개 홈페이지](https://twigly-official.github.io/Twigly)
+<h1 align="center">Twigly</h1>
 
-사무실 메이트를 소개하는 반응형 랜딩 페이지입니다. 실제 앱 UI를 기반으로 한 캐릭터·기능 미리보기, 사용 단계, 다운로드 안내, FAQ와 문의 양식을 제공합니다.
+<p align="center"><strong>내 데스크톱의 사무실 메이트</strong><br>귀여운 동물 친구와 함께, 매일 쓰는 작은 기능을 더 가까이.</p>
 
-## 로컬 실행
+<p align="center">
+  <a href="https://twigly-official.github.io/Twigly/">공식 홈페이지</a> ·
+  <a href="https://github.com/Twigly-official/Twigly/releases/latest">Windows 다운로드</a> ·
+  <a href="https://twigly-official.github.io/Twigly/#features">기능 미리보기</a>
+</p>
 
-빌드나 패키지 설치 없이 실행할 수 있습니다.
+<p align="center">
+  <img src="dist/assets/native-front-00.png" alt="치즈냥" width="64">
+  <img src="dist/assets/native-front-04.png" alt="골든햄" width="64">
+  <img src="dist/assets/native-front-12.png" alt="갈색쿼카" width="64">
+  <img src="dist/assets/native-front-16.png" alt="구름양" width="64">
+  <img src="dist/assets/native-front-22.png" alt="사막여우" width="64">
+</p>
 
-```sh
-python3 -m http.server 8937 --bind 127.0.0.1 --directory dist
-```
+## 빼꼼 나온 동물 친구들, 생각보다 꽤 유능해요
 
-`http://127.0.0.1:8937/`에서 확인합니다.
+Twigly는 귀여운 동물 친구가 필요한 기능까지 챙겨주는 **데스크톱 위젯 앱**이에요. 화면 가장자리에서 함께하는 나만의 메이트와 일하는 하루에 작은 즐거움을 더해요.
 
-## 파일
+집중할 때도, 잠깐 쉬어갈 때도, 떠오른 생각을 적어둘 때도. 매일 쓰는 작은 기능들을 데스크톱 한편에서 편하게 꺼내 써요.
 
-- `dist/index.html`, `dist/app.js`, `dist/landing.css`: 랜딩 페이지와 미리보기 효과
-  - 상단은 넓은 화면에서 소개/데스크톱 미리보기를 나란히 배치하고, 작은 화면에서는 세로 배치합니다. 미리보기에는 좌우 가장자리에서 빼꼼 나오는 캐릭터와 요약 박스를 다섯 개씩 표시합니다.
-- `dist/downloads.js`: 공개 GitHub 최신 정식 Release의 Windows x64 설치 EXE와 버전·릴리즈 정보 링크를 불러옵니다. 네트워크 오류나 설치 파일이 없는 경우 GitHub 릴리즈 확인 링크를 제공합니다. 버전을 수동으로 고정하지 않습니다.
-- `dist/contact.js`, `dist/contact.css`: 필수 답변 이메일·문의 내용, 전송 상태와 성공 알림
-- `dist/footer.css`: 제공 안내·사업자 정보·정책 링크를 포함하는 공통 하단
-- `dist/releases/`, `dist/releases.js`: 운영체제별 업데이트와 공지사항. 등록된 내용이 없으면 빈 상태를 표시합니다.
-- `dist/policies.html`, `dist/styles.css`: 정책 검토용 초안
-- `dist/assets/`: 캐릭터, 실제 기능 화면, 로고와 로컬 글꼴
-  - `dist/assets/menu-icon/MenuIcon.png`: 지정한 메뉴 아이콘 원본. 브라우저 탭과 페이지 안의 서비스 아이콘에 사용합니다.
-  - `dist/assets/brand/twigly-logo-mark.png`: 앱과 같은 로고 심볼 원본. 상단·하단의 Twigly 워드마크 왼쪽에 표시합니다.
-- `tests/contact.test.cjs`: 문의 입력과 전송 상태 점검
-- `tests/gacha-preview.test.cjs`: 자동 재생·화면 이탈·동작 줄이기 상태 점검
+- **26종의 동물 메이트** — 고양이, 햄스터, 쿼카, 여우 등 개성 있는 친구들을 중복 없는 뽑기로 만나요.
+- **상황에 맞게 바꾸는 기능** — 메이트에게 맡길 일을 10가지 기능 중에서 자유롭게 바꿀 수 있어요.
+- **내 손에 맞는 배치** — 화면 왼쪽이나 오른쪽에 두고, 캐릭터를 클릭해 요약을 접거나 펼쳐요.
 
-## 문의 양식 점검
+## 매일 쓰는 작은 기능들, 데스크톱 한편에 쏙!
 
-```sh
-node --test tests/downloads.test.cjs
-node --test tests/contact.test.cjs
-node --test tests/gacha-preview.test.cjs
-node --check dist/contact.js
-```
+시간 관리부터 메모장까지, 일상에 필요한 10가지 기능을 메이트에게 맡겨요. 여러 앱을 오갈 필요 없이, 필요한 순간에 곁에서 도와줘요.
 
-유효한 이메일과 문의 내용을 모두 입력하면 보내기 버튼이 활성화됩니다. 전송에 성공하면 창이 닫히고 감사 알림이 잠시 표시됩니다. 실패 시 두 입력을 유지합니다. 테스트는 가짜 전송 응답을 사용하며 실제 이메일을 보내지 않습니다.
+| 기능 | 이런 순간에 함께해요 |
+| --- | --- |
+| 퇴근·점심시간 | 점심과 퇴근까지 남은 시간을 확인해요. |
+| 집중 타이머 | 집중과 휴식에 나만의 리듬을 만들어요. |
+| 일정 | 회의부터 생일·기념일까지 중요한 일정을 챙겨요. |
+| 휴일 | 다가오는 주말과 공휴일까지 남은 날을 세어요. |
+| 클립보드 | 최근 복사한 텍스트 5개를 저장하고 검색해요. |
+| 사이트 바로가기 | 자주 찾는 사이트를 최대 5개까지 등록해 빠르게 열어요. |
+| 자주 쓰는 문구 | 반복해서 쓰는 문구를 최대 5개까지 저장하고 복사해요. |
+| 체크리스트 | 오늘 할 일을 하나씩 확인하고 끝내요. |
+| 월급날 | 다음 월급날까지 남은 날을 확인해요. |
+| 메모장 | 떠오른 생각과 필요한 내용을 자유롭게 적어요. |
 
-문의는 별도로 운영하는 서버로 전송합니다. 수신 주소·이메일 발송 키·서버 자격 증명은 이 공개 저장소에 넣지 않습니다. 클라이언트에는 공개 API 주소만 포함합니다. 서버는 배포할 홈페이지의 정확한 Origin을 허용해야 합니다.
+더 많은 기능 화면과 메이트의 모습은 [공식 홈페이지에서 함께 살펴봐요](https://twigly-official.github.io/Twigly/#features).
 
-## 에셋
+## 두근두근, 어떤 친구가 찾아올까요?
 
-기능 화면과 캐릭터는 격리된 예시 데이터로 네이티브 뷰를 렌더링한 이미지입니다. 앱 계정이나 사용자 데이터를 촬영한 이미지가 아닙니다. `export-gacha-preview.py`는 실제 가챠 연출을 무음 동영상으로 내보냅니다. STEP 1은 버튼 없이 자동 재생하며 화면을 벗어나거나 탭이 숨겨지면 중지합니다. 동작 줄이기 설정에서는 정지 화면을 표시합니다.
+<p align="center">
+  <img src="dist/assets/native-gacha-cinema-poster.png" alt="알록달록한 캡슐이 담긴 Twigly의 초록색 메이트 뽑기 기계" width="560">
+</p>
 
-`export-feature-previews.py`, `export-landing-assets.py`, `export-gacha-preview.py`, `export-character-photos.py`는 별도로 보유한 앱 소스 경로를 입력받는 개발용 도구이며 홈페이지 실행에는 필요하지 않습니다. `export-character-photos.py`는 네이티브 카탈로그의 현재 그라데이션으로 캐릭터 소개 사진 26장만 다시 렌더링합니다.
+손잡이를 돌려 첫 메이트를 만나는 순간부터, 나만의 데스크톱을 만들어봐요.
 
-상단 미리보기의 가장자리 캐릭터는 `native-edge-sprite-<left|right>-XX.png` 스프라이트 시트(8프레임 가로 배열, 무손실 PNG)를 CSS `steps()`로 재생합니다. 페이지에 머무는 동안 쉬지 않고 반복하며 캐릭터마다 위상과 속도를 달리하고, 동작 줄이기 설정에서는 첫 프레임으로 정지합니다. `python3 export-edge-sprites.py <앱 MacOS 경로> <애니메이션 프레임 경로>`로 원본 8프레임에 정지 이미지와 같은 회전·크롭·축소를 적용해 다시 만들 수 있습니다.
+1. [공식 홈페이지](https://twigly-official.github.io/Twigly/#download)에서 지원 환경을 확인하고 앱을 설치해요.
+2. 회원가입 후 제공되는 무료 뽑기권 1장으로 첫 메이트를 만나요.
+3. 메이트에게 필요한 기능을 맡기고 원하는 화면 가장자리에 배치해요.
 
-Pretendard 글꼴의 라이선스는 `dist/assets/fonts/`에 포함합니다.
+| 운영체제 | 지원 환경 | 다운로드 |
+| --- | --- | --- |
+| Windows | Windows 10 버전 1903 이상 · Windows 11 / x64 | [최신 설치 파일과 릴리즈 정보](https://github.com/Twigly-official/Twigly/releases/latest) |
+| macOS | macOS 26 이상 · Apple Silicon(M1 이후) 기준 안내 | Mac App Store 공개 배포 준비 중 |
 
-## 배포와 공개 정보
+macOS의 최종 지원 범위는 정식 배포 때 안내할게요. 설치 관련 도움말은 [홈페이지 FAQ](https://twigly-official.github.io/Twigly/#faq)에서 확인할 수 있어요.
 
-작업 브랜치에서 커밋하고 `main`을 대상으로 PR을 생성합니다. `main`에 반영하면 GitHub Actions가 `dist/`를 GitHub Pages로 배포합니다. 사용자 승인 없이 `main` push·병합·수동 배포를 실행하지 않습니다.
+## 내 기록은 어디에 보관되나요?
 
-Windows 다운로드는 공개 GitHub Release의 설치 파일에 연결합니다. macOS 배포와 사업자 정보는 준비 중이며 정책은 초안입니다. 공개 배포 전에 실제 배포 파일·지원 환경·사업자 정보·정책을 확정해야 합니다. 소스·문서·테스트에 비밀정보나 실제 이메일 주소를 넣지 않으며, 테스트 주소는 예제 도메인을 사용합니다.
+메모·일정·클립보드 등 도구에 입력한 내용은 사용 중인 컴퓨터에 저장돼요. 계정과 보유 메이트·연결 기능은 서버에서 관리해요. 도구에 적어둔 내용은 기기 간에 동기화되지 않아요.
+
+## 소식과 문의
+
+- [업데이트 내역](https://twigly-official.github.io/Twigly/releases/)에서 운영체제별 새로운 소식을 만나봐요.
+- 궁금한 점이나 전하고 싶은 의견은 [홈페이지 FAQ 아래의 **문의하기**](https://twigly-official.github.io/Twigly/#faq)에서 편하게 이야기해요.
+
+이 저장소는 Twigly의 공식 홈페이지와 Windows 배포 파일을 제공하는 공개 저장소예요. 데스크톱 앱의 소스 코드는 공개하지 않아요.
+
+© 2026 Twigly. All rights reserved.
