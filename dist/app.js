@@ -234,8 +234,8 @@ $('.dialog-close').addEventListener('click',()=>dialog.close());$('.dialog-confi
 // FAQ: smooth open/close. Native <details>/<summary> stays the source of truth (keyboard, open attribute, no-JS fallback).
 const faqMotion=window.matchMedia('(prefers-reduced-motion: reduce)');
 const faqEase='cubic-bezier(.22,1,.36,1)',faqDuration=300;
-$$('.faq-list details').forEach(item=>{
-  const summary=item.querySelector('summary'),answer=item.querySelector('p');
+$$('.faq-list > details').forEach(item=>{
+  const summary=item.querySelector('summary'),answer=item.querySelector('.faq-answer, p');
   if(!summary||!answer||typeof item.animate!=='function')return;
   let heightAnim=null,fadeAnim=null,wantOpen=item.open;
   const stop=()=>{if(heightAnim){heightAnim.onfinish=null;heightAnim.cancel();heightAnim=null;}if(fadeAnim){fadeAnim.cancel();fadeAnim=null;}};
