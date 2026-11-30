@@ -203,3 +203,20 @@
 @media(max-width:900px){.hero{grid-template-columns:1fr;gap:36px;padding-top:50px}.hero-copy{text-align:center}.hero h1{font-size:clamp(32px,5.2vw,44px)}.hero-actions{justify-content:center}.hero .desktop-preview-trigger{justify-self:center}}
 @media(max-width:760px){.hero .desktop-canvas{height:363px}}
 @media(max-width:480px){.hero{padding-top:40px;gap:30px}.hero .desktop-canvas{height:359px}}
+
+/* Windows installation help inside the existing FAQ. */
+.faq-list .install-guide{padding:0 0 28px;max-width:1050px;color:#6e7d75;font-size:14px;line-height:1.85}
+.faq-list .install-guide p{font-size:inherit;max-width:none;padding:0;margin:0 0 20px}
+.install-guide h3{font-size:17px;color:var(--ink);margin:28px 0 10px}
+.faq-list .install-edge{border:1px solid #dce8df;border-radius:12px;background:#f8fbf8;margin:8px 0 28px}
+.faq-list .install-edge summary{font-size:14px;padding:16px 18px;gap:16px}
+.install-edge-content{padding:0 18px 18px}
+.install-steps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:20px;row-gap:12px}
+.install-step{display:grid;grid-row:span 2;grid-template-rows:subgrid;row-gap:12px;margin:0;min-width:0}
+.install-step figcaption{margin:0;color:#52655a;line-height:1.8}
+.install-step figcaption strong{color:var(--green-accessible)}
+.install-step a{display:block;align-self:start;border:1px solid #dce8df;border-radius:10px;overflow:hidden;background:#f3f6f4}
+.install-step a:focus-visible{outline:3px solid var(--green-accessible);outline-offset:4px}
+.install-step img{display:block;width:100%;height:auto;max-height:430px;object-fit:contain}
+.faq-list .install-guide .install-image-note{font-size:12px;margin:16px 0 0}
+@media(max-width:600px){.faq-list .install-guide{font-size:13px;padding-bottom:24px}.install-guide h3{font-size:15px}.faq-list .install-edge summary{font-size:13px;padding:14px}.install-edge-content{padding:0 14px 14px}.install-steps{grid-template-columns:1fr;gap:24px}.install-step{display:block;grid-row:auto}.install-step figcaption{margin-bottom:12px}.install-step img{max-height:none}.faq-list .install-guide .install-image-note{font-size:12px}}
