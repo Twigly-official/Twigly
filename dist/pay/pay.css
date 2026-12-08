@@ -1,0 +1,45 @@
+/* Payment page (/pay/). Builds on landing.css tokens and footer.css. */
+.pay-body .nav-wrap{justify-content:space-between}
+.pay-home-link{font-size:14px;font-weight:500;color:#59665f;padding:12px 4px}
+.pay-home-link:hover{color:var(--green-accessible)}
+.pay-main{background:var(--canvas);border-bottom:1px solid var(--line);padding:48px 0 72px}
+.pay-wrap{width:min(640px,calc(100% - 40px));margin-inline:auto}
+.pay-title{font-size:32px;font-weight:750;margin-bottom:24px}
+.pay-card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:32px}
+.pay-card h2{font-size:22px;font-weight:700;margin-bottom:18px;outline:none}
+.pay-loading{display:flex;align-items:center;gap:14px}
+.pay-spinner{width:22px;height:22px;border-radius:50%;border:3px solid var(--soft);border-top-color:var(--green);animation:pay-spin .9s linear infinite;flex-shrink:0}
+@keyframes pay-spin{to{transform:rotate(360deg)}}
+.pay-summary{margin:0;display:grid;gap:12px;padding-bottom:22px;border-bottom:1px solid var(--line)}
+.pay-summary>div{display:grid;grid-template-columns:120px minmax(0,1fr);gap:16px;align-items:baseline}
+.pay-summary dt{font-size:14px;color:var(--muted);font-weight:600}
+.pay-summary dd{margin:0;font-size:16px;font-weight:600}
+.pay-amount{font-size:22px!important;font-weight:750!important;color:var(--green-accessible)}
+.pay-hint{font-size:13px;color:var(--muted);font-weight:400;margin-left:4px}
+.pay-notice{margin:22px 0;padding:18px 20px;background:var(--soft);border-radius:10px}
+.pay-notice h3{font-size:15px;font-weight:700;margin-bottom:8px}
+.pay-notice ul{margin:0;padding-left:18px;display:grid;gap:6px}
+.pay-notice li{font-size:14px;line-height:1.7;color:var(--ink)}
+.pay-form fieldset{border:0;margin:0;padding:0;display:grid;gap:6px}
+.pay-form legend{font-size:15px;font-weight:700;padding:0;margin-bottom:4px}
+.pay-form .pay-hint{margin:0 0 8px}
+.pay-form label{font-size:14px;font-weight:600;margin-top:8px}
+.pay-form input[type=text],.pay-form input[type=tel],.pay-form input[type=email]{width:100%;min-height:48px;padding:11px 14px;border:1px solid #cfdcd3;border-radius:8px;background:#fff;color:var(--ink);font-size:16px}
+.pay-form input:focus-visible{outline:2px solid var(--green);outline-offset:2px}
+.pay-form input[aria-invalid=true]{border-color:#b3261e}
+.pay-form .pay-notice{margin:24px 0 0}
+.pay-form .pay-consent{display:flex;gap:12px;align-items:flex-start;margin:0;font-size:14px;font-weight:500;line-height:1.75;color:var(--ink);cursor:pointer}
+.pay-consent input{width:22px;height:22px;margin:1px 0 0;flex-shrink:0;accent-color:var(--green-accessible)}
+.pay-consent input:focus-visible{outline:2px solid var(--green);outline-offset:3px}
+.pay-error{margin-top:16px;padding:12px 14px;border-radius:8px;background:#fdecea;color:#8c1d18;font-size:14px}
+.pay-form .pay-method-hint{display:block;margin:16px 0 0}
+.pay-methods{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:10px}
+.pay-method{min-height:52px;width:100%;font-size:16px}
+.pay-method:disabled,.pay-result-actions .button:disabled{opacity:.55;transform:none}
+.pay-result{text-align:center;padding:44px 32px}
+.pay-result p{font-size:16px;line-height:1.75;color:var(--ink)}
+.pay-result-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:12px;margin-top:24px}
+.pay-result-actions .button{min-height:48px}
+.pay-result-actions:not(:has(:not([hidden]))){display:none}
+@media(max-width:560px){.pay-main{padding:28px 0 48px}.pay-title{font-size:26px}.pay-card{padding:22px 18px}.pay-summary>div{grid-template-columns:1fr;gap:2px}.pay-methods{grid-template-columns:1fr}.pay-result{padding:32px 18px}}
+@media(prefers-reduced-motion:reduce){.pay-spinner{animation:none}}
