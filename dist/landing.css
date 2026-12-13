@@ -220,3 +220,63 @@
 .install-step img{display:block;width:100%;height:auto;max-height:430px;object-fit:contain}
 .faq-list .install-guide .install-image-note{font-size:12px;margin:16px 0 0}
 @media(max-width:600px){.faq-list .install-guide{font-size:13px;padding-bottom:24px}.install-guide h3{font-size:15px}.faq-list .install-edge summary{font-size:13px;padding:14px}.install-edge-content{padding:0 14px 14px}.install-steps{grid-template-columns:1fr;gap:24px}.install-step{display:block;grid-row:auto}.install-step figcaption{margin-bottom:12px}.install-step img{max-height:none}.faq-list .install-guide .install-image-note{font-size:12px}}
+
+/* Ticket pricing and the existing public character catalog. */
+.pricing-section{padding-top:100px;padding-bottom:100px;scroll-margin-top:100px}
+.pricing-section .center-heading{margin-bottom:32px}
+.pricing-ticket{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:24px;width:100%;margin:0 0 48px;padding:32px 40px;border-radius:16px;background:var(--canvas);text-align:left}
+.pricing-ticket-copy{min-width:0}
+.pricing-ticket>.pricing-amount{flex-shrink:0;margin-left:auto}
+.pricing-ticket h3{font-size:20px;font-weight:600}
+.pricing-amount{display:flex;align-items:baseline;gap:5px;margin:0;color:var(--green-accessible);line-height:1.2}
+.pricing-amount strong{font-size:44px;font-weight:750;letter-spacing:-1.5px}
+.pricing-amount span{font-size:21px;font-weight:600}
+.pricing-ticket-copy>p{margin-top:16px;font-size:13px;line-height:1.9}
+.pricing-catalog-heading{display:flex;align-items:baseline;justify-content:space-between;gap:16px}
+.pricing-catalog-heading h3{font-size:21px}
+.pricing-catalog-heading>span{color:var(--muted);font-size:13px;white-space:nowrap}
+.pricing-character-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:17px 14px;margin:24px 0 0;padding:0;list-style:none}
+.pricing-character-card{min-width:0;padding:12px;border:1px solid var(--line);border-radius:10px;background:#fff;text-align:center}
+.pricing-character-card h4{margin:0 0 12px;font-size:13px;font-weight:600;line-height:1.5}
+.pricing-character-poses{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;width:272px;max-width:100%;margin:0 auto}
+.pricing-character-pose{min-width:0;margin:0}
+.pricing-character-frame{position:relative;display:flex;align-items:center;justify-content:center;width:100%;aspect-ratio:3/4;overflow:hidden;border-radius:6px;background:var(--canvas)}
+.pricing-character-frame img{position:relative;z-index:1;display:block;width:100%;height:100%;object-fit:cover}
+.pricing-character-edge img{height:auto;aspect-ratio:1/1;object-fit:contain}
+.pricing-character-edge::before{content:"";position:absolute;top:0;bottom:0;width:3px;background:var(--green);opacity:.22}
+.pricing-character-edge-left::before{left:0}
+.pricing-character-edge-right::before{right:0}
+.pricing-character-pose figcaption{margin-top:6px;font-size:10px;line-height:1.5;color:var(--muted);text-align:center}
+@media(max-width:760px){.pricing-section{padding-top:75px;padding-bottom:75px;scroll-margin-top:85px}.pricing-amount strong{font-size:38px}.pricing-ticket-copy>p{font-size:13px}.pricing-catalog-heading h3{font-size:19px}}
+@media(max-width:480px){.pricing-ticket{padding:24px 20px}.pricing-catalog-heading{align-items:flex-start;gap:10px}.pricing-catalog-heading h3{font-size:17px}}
+
+/* Match the separate pricing page to the updates page spacing. */
+.pricing-page .pricing-section{padding-top:64px}
+@media(max-width:760px){.pricing-page .pricing-section{padding-top:42px}}
+
+/* Expand only the pricing title and content; keep the shared footer width. */
+.pricing-page .pricing-section,.pricing-page .release-hero>.section-wrap{width:min(1360px,calc(100% - 80px))}
+@media(max-width:1000px){.pricing-page .pricing-section,.pricing-page .release-hero>.section-wrap{width:calc(100% - 48px)}}
+@media(max-width:480px){.pricing-page .pricing-section,.pricing-page .release-hero>.section-wrap{width:calc(100% - 36px)}}
+@media(max-width:1039px){.pricing-page .pricing-character-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:679px){.pricing-page .pricing-character-grid{grid-template-columns:1fr}}
+@media(min-width:1360px){.pricing-page .pricing-character-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+
+/* Native disclosure for the authored news announcement. */
+.release-notice-disclosure{display:block;padding:0;background:#fff;transition:none}
+.release-notice-disclosure:hover{background:#fff}
+.release-notice-disclosure:only-child{border-radius:12px}
+.release-notice-disclosure>summary{display:grid;grid-template-columns:12px minmax(0,1fr) auto 8px;align-items:center;gap:16px;padding:20px 24px;list-style:none;cursor:pointer}
+.release-notice-disclosure>summary::before{content:"";align-self:start;margin-top:4px;width:12px;height:12px;border:2px solid #f1b52d;border-radius:50%;background:#f1b52d}
+.release-notice-disclosure>summary::-webkit-details-marker{display:none}
+.release-notice-disclosure>summary::after{content:"";width:7px;height:7px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(45deg);justify-self:end}
+.release-notice-disclosure[open]>summary::after{transform:rotate(225deg)}
+.release-notice-disclosure>summary:focus-visible{outline:2px solid var(--green);outline-offset:4px;border-radius:6px}
+.release-notice-heading{min-width:0;color:var(--ink);font-size:16px;font-weight:780;letter-spacing:-.02em;line-height:1.3}
+.release-notice-body{display:grid;gap:6px;padding:0 24px 24px 52px;overflow-wrap:anywhere}
+.release-notice-body p{margin:0;font-size:14px;color:#53635a;line-height:1.65}
+.release-notice-body p:last-child{margin-bottom:0}
+.release-notice-body h3{display:block;margin:0;font-size:14px;color:#53635a;line-height:1.65}
+.release-notice-body h3:not(:first-child){margin-block-start:8px}
+@media(max-width:760px){.release-notice-body p,.release-notice-body h3{font-size:13px}}
+@media(max-width:540px){.release-notice-disclosure>summary{grid-template-columns:12px minmax(0,1fr) 8px;gap:8px 12px;padding:18px 16px}.release-notice-disclosure>summary::before{grid-column:1;grid-row:1;margin-top:3px}.release-notice-disclosure .release-notice-heading{grid-column:2;grid-row:1;font-size:14px}.release-notice-disclosure>summary time{grid-column:2;grid-row:2;font-size:11px}.release-notice-disclosure>summary::after{grid-column:3;grid-row:1/span 2}.release-notice-body{padding:0 16px 20px 40px}.release-notice-body p,.release-notice-body h3{font-size:12px}}
