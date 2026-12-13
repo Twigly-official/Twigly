@@ -11,6 +11,13 @@ BROWSERS = [r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe", r"C
             "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge"]
 ID = "twigly-3f2b8c1e-8a4d-4c2b-9f1e-0123456789ab"
 DONE = "결제가 완료됐어요"
+KEY = "twigly.pay.buyer.v1"
+SAVED = {"name": "김저장", "phone": "01098765432", "email": "saved@example.com"}
+EMPTY = {"name": "", "phone": "", "email": "", "remember": False}
+
+
+def writes(r):
+    return [op for op in r["storageOps"] if op.startswith("set")]
 
 
 def only(view):
@@ -36,7 +43,9 @@ CHECKS = {
     "pending": [only("pay-checkout"), lambda r: r["amount"] == "1,900원", lambda r: r["orderName"] == "Twigly 새 위젯 뽑기 1회",
                 lambda r: "12월 8일" in r["expires"] and "오후 3:15" in r["expires"], lambda r: r["buttonsDisabled"] == [True, True],
                 lambda r: r["calls"][0]["method"] == "GET" and r["calls"][0]["headers"] is None and r["calls"][0]["credentials"] == "omit",
-                lambda r: r["calls"][0]["path"] == f"checkout?payment_id={ID}", lambda r: r["focused"] == "pay-checkout-heading"],
+                lambda r: r["calls"][0]["path"] == f"checkout?payment_id={ID}", lambda r: r["focused"] == "pay-checkout-heading",
+                lambda r: r["restored"] == EMPTY and not r["stored"] and not writes(r),
+                lambda r: "709-06-03877" in r["footerBusiness"] and "트위글리" in r["footerBusiness"] and r["footerToggleVisible"]],
     "paid": [notice("done", DONE), lambda r: "앱으로 돌아가면 뽑기가 시작돼요" in r["noticeText"], lambda r: not r["retryVisible"]],
     "fulfilled": [notice("done", DONE)],
     "expired": [notice("expired"), lambda r: "앱에서 다시 시도" in r["noticeText"]],
@@ -76,6 +85,23 @@ CHECKS = {
     "return-fail-but-paid": [notice("done", DONE), lambda r: [c["path"] for c in r["calls"]] == ["complete"]],
     "return-mismatch": [notice("invalid"), lambda r: not r["calls"]],
     "sdk-fail": [only("pay-checkout"), lambda r: "불러오지 못했어요" in r["error"], lambda r: r["buttonsDisabled"] == [False, False]],
+    # "Remember in this browser" (opt-in, default off, saved only after validation passes).
+    "remember-default": [notice("done", DONE), lambda r: r["restored"] == EMPTY, lambda r: not r["stored"] and not writes(r), lambda r: len(r["payments"]) == 1],
+    "remember-save": [notice("done", DONE), lambda r: writes(r) == [f"set:{KEY}"],
+                      lambda r: json.loads(r["stored"][KEY]) == {"name": "김테스트", "phone": "01012345678", "email": "buyer@example.com"},
+                      lambda r: all(c["body"] is None or "buyer@example.com" not in c["body"] for c in r["calls"])],
+    "remember-invalid-no-save": [only("pay-checkout"), lambda r: not r["payments"], lambda r: not r["stored"] and not writes(r)],
+    "remember-no-consent-no-save": [only("pay-checkout"), lambda r: not r["payments"], lambda r: not r["stored"] and not writes(r)],
+    "remember-prefill": [only("pay-checkout"), lambda r: r["restored"] == {**SAVED, "remember": True}, lambda r: r["stored"] == {KEY: json.dumps(SAVED, ensure_ascii=False, separators=(",", ":"))},
+                         lambda r: not writes(r)],
+    "remember-prefill-pay": [notice("done", DONE), lambda r: r["payments"][0]["customer"] == {"fullName": "김저장", "phoneNumber": "01098765432", "email": "saved@example.com"},
+                             lambda r: json.loads(r["stored"][KEY]) == SAVED],
+    "remember-uncheck": [only("pay-checkout"), lambda r: r["restored"]["remember"] is True, lambda r: not r["rememberChecked"],
+                         lambda r: not r["stored"] and f"remove:{KEY}" in r["storageOps"], lambda r: r["fields"]["email"] == "saved@example.com"],
+    "remember-corrupt": [only("pay-checkout"), lambda r: r["restored"] == EMPTY, lambda r: not r["stored"] and f"remove:{KEY}" in r["storageOps"]],
+    "remember-bad-shape": [only("pay-checkout"), lambda r: r["restored"] == EMPTY, lambda r: not r["stored"] and f"remove:{KEY}" in r["storageOps"]],
+    "remember-storage-throws": [notice("done", DONE), lambda r: len(r["payments"]) == 1, lambda r: {"get:throw", "set:throw", "remove:throw"} <= set(r["storageOps"])],
+    "remember-storage-blocked": [notice("done", DONE), lambda r: len(r["payments"]) == 1, lambda r: "access:throw" in r["storageOps"]],
 }
 
 

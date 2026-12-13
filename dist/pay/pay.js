@@ -12,6 +12,9 @@
   const RETRY_DELAYS = [1000, 2000, 4000];
   const FAILURE_TEXT = '결제가 취소되었거나 완료되지 않았어요. 결제된 금액은 없으며 다시 시도할 수 있어요.';
   const CONSENT_ERROR = '결제 전 안내를 확인하고 동의해 주세요.';
+  // Opt-in "remember in this browser" (user decision 2026-12-13): buyer fields only, this device only,
+  // never sent to the Twigly server. Written only after a payment attempt passes validation.
+  const BUYER_KEY = 'twigly.pay.buyer.v1';
 
   class APIError extends Error { constructor(code, status) { super(code); this.code = code; this.status = status; } }
 
@@ -21,7 +24,7 @@
       status: $('pay-status'), loading: $('pay-loading'), loadingText: $('pay-loading-text'),
       checkout: $('pay-checkout'), checkoutHeading: $('pay-checkout-heading'), orderName: $('pay-order-name'),
       amount: $('pay-amount'), expires: $('pay-expires'), form: $('pay-form'), name: $('pay-name'), phone: $('pay-phone'),
-      email: $('pay-email'), consent: $('pay-consent'), error: $('pay-error'), card: $('pay-card'), easy: $('pay-easy'),
+      email: $('pay-email'), remember: $('pay-remember'), consent: $('pay-consent'), error: $('pay-error'), card: $('pay-card'), easy: $('pay-easy'),
       notice: $('pay-notice'), noticeTitle: $('pay-notice-title'), noticeText: $('pay-notice-text'), retry: $('pay-retry'), help: $('pay-help')
     };
     const buttons = [ui.card, ui.easy];
@@ -135,6 +138,25 @@
       return notice('결제 링크가 올바르지 않아요', '이 페이지는 Twigly 앱에서 결제를 시작했을 때 열려요. Twigly 앱에서 뽑기를 다시 시작해 주세요.', { state: 'invalid' });
     }
 
+    // ---- Remembered buyer (localStorage) ----
+    // Any storage failure (blocked storage, private mode, quota) is ignored: payment must not depend on it.
+    function storage() { try { return env.storage() || null; } catch { return null; } }
+    function forgetBuyer() { try { storage()?.removeItem(BUYER_KEY); } catch { /* ignore */ } }
+    function rememberBuyer(value) {
+      try { storage()?.setItem(BUYER_KEY, JSON.stringify({ name: value.name, phone: value.phone, email: value.email })); } catch { /* ignore */ }
+    }
+    function restoreBuyer() {
+      let raw;
+      try { raw = storage()?.getItem(BUYER_KEY); } catch { return; }
+      if (raw === null || raw === undefined) return;
+      let value = null;
+      try { value = JSON.parse(raw); } catch { /* corrupt */ }
+      const keys = value && typeof value === 'object' && !Array.isArray(value) ? Object.keys(value).sort().join() : '';
+      if (keys !== 'email,name,phone' || invalidBuyer(value).length) { forgetBuyer(); return; }
+      ui.name.value = value.name; ui.phone.value = value.phone; ui.email.value = value.email;
+      ui.remember.checked = true;
+    }
+
     // ---- PortOne SDK ----
     function loadSDK() {
       if (env.getPortOne()) return Promise.resolve(env.getPortOne());
@@ -146,23 +168,27 @@
       return sdk;
     }
 
+    // Returns [field key, message] pairs for normalized values; also used to vet a remembered buyer.
+    function invalidBuyer({ name, phone, email }) {
+      const invalid = [];
+      if (typeof name !== 'string' || !name || name !== name.trim() || new TextEncoder().encode(name).length > 30) invalid.push(['name', '이름을 입력해 주세요. (한글 10자 이내)']);
+      if (typeof phone !== 'string' || !/^01[016789]\d{7,8}$/.test(phone)) invalid.push(['phone', '휴대폰 번호를 숫자로 정확히 입력해 주세요.']);
+      if (typeof email !== 'string' || email.length > 254 || !EMAIL.test(email)) invalid.push(['email', '이메일 주소를 정확히 입력해 주세요.']);
+      return invalid;
+    }
     function buyer() {
       const fields = [ui.name, ui.phone, ui.email];
       for (const field of fields) field.setAttribute('aria-invalid', 'false');
-      const name = ui.name.value.trim().replace(/\s+/g, ' ');
-      const phone = ui.phone.value.replace(/[\s-]/g, '');
-      const email = ui.email.value.trim();
-      const invalid = [];
-      if (!name || new TextEncoder().encode(name).length > 30) invalid.push([ui.name, '이름을 입력해 주세요. (한글 10자 이내)']);
-      if (!/^01[016789]\d{7,8}$/.test(phone)) invalid.push([ui.phone, '휴대폰 번호를 숫자로 정확히 입력해 주세요.']);
-      if (email.length > 254 || !EMAIL.test(email)) invalid.push([ui.email, '이메일 주소를 정확히 입력해 주세요.']);
+      const value = { name: ui.name.value.trim().replace(/\s+/g, ' '), phone: ui.phone.value.replace(/[\s-]/g, ''), email: ui.email.value.trim() };
+      const invalid = invalidBuyer(value);
       if (invalid.length) {
-        for (const [field] of invalid) field.setAttribute('aria-invalid', 'true');
-        formError(invalid[0][1]); invalid[0][0].focus();
+        for (const [key] of invalid) ui[key].setAttribute('aria-invalid', 'true');
+        formError(invalid[0][1]); ui[invalid[0][0]].focus();
         return null;
       }
       if (!ui.consent.checked) { formError(CONSENT_ERROR); ui.consent.focus(); return null; }
-      return { fullName: name, phoneNumber: phone, email };
+      if (ui.remember.checked) rememberBuyer(value);
+      return { fullName: value.name, phoneNumber: value.phone, email: value.email };
     }
 
     async function pay(method) {
@@ -237,6 +263,8 @@
     // ---- Wiring ----
     for (const button of buttons) button.addEventListener('click', () => pay(button.dataset.method));
     ui.form.addEventListener('submit', event => event.preventDefault());
+    ui.remember.addEventListener('change', () => { if (!ui.remember.checked) forgetBuyer(); });
+    restoreBuyer();
     ui.consent.addEventListener('change', () => { updateButtons(); if (ui.consent.checked && ui.error.textContent === CONSENT_ERROR) formError(''); });
     ui.retry.addEventListener('click', () => {
       if (!retryAction || ui.retry.disabled) return;
@@ -267,6 +295,7 @@
       setTimeout: (fn, ms) => window.setTimeout(fn, ms), clearTimeout: id => window.clearTimeout(id),
       timeout: ms => (typeof AbortSignal.timeout === 'function' ? AbortSignal.timeout(ms) : undefined),
       getPortOne: () => window.PortOne,
+      storage: () => window.localStorage, // may throw (blocked storage); callers guard it
       loadScript: src => new Promise((resolve, reject) => {
         const script = document.createElement('script');
         script.src = src; script.async = true; script.onload = resolve; script.onerror = () => { script.remove(); reject(new Error('SDK')); };
