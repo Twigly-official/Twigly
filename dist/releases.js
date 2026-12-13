@@ -10,14 +10,15 @@ const releasePanels=[document.querySelector('#notice-panel'),document.querySelec
 const releaseMotionPreference=window.matchMedia('(prefers-reduced-motion: reduce)');
 const releaseMotionRuns=new Map();
 const releaseScrollGroups=new Map();
+const releaseNoticeBodies=Array.from(document.querySelectorAll('.release-notice-disclosure')).map(details=>({details,body:details.querySelector('.release-notice-body')})).filter(notice=>notice.body);
+function stopNoticeMotion(){releaseNoticeBodies.forEach(({body})=>stopReleaseMotion(body));}
 function stopReleaseMotion(root){
   const animations=releaseMotionRuns.get(root);
   releaseMotionRuns.delete(root);
   if(animations)animations.forEach(animation=>animation.cancel());
 }
-function playReleaseMotion(root){
+function playReleaseMotion(root,group=releaseScrollGroups.get(root)){
   stopReleaseMotion(root);
-  const group=releaseScrollGroups.get(root);
   if(!group||releaseMotionPreference.matches)return;
   const animations=group.items().filter(item=>typeof item.animate==='function').map((item,index)=>{
     const from={opacity:0,transform:`translateY(${group.unfold?14:28}px)`};
@@ -35,6 +36,7 @@ function replayReleasePanel(index){
   if(group){group.visible=true;playReleaseMotion(root);}
 }
 function selectReleaseTab(index,focus=false,animate=true){
+  stopNoticeMotion();
   releasePanels.forEach(panel=>{stopReleaseMotion(panel);const group=releaseScrollGroups.get(panel);if(group)group.visible=false;});
   releaseTabs.forEach((tab,id)=>{const selected=id===index;tab.setAttribute('aria-selected',String(selected));tab.tabIndex=selected?0:-1;releasePanels[id].hidden=!selected;if(selected&&focus)tab.focus();});
   if(animate)replayReleasePanel(index);
@@ -54,7 +56,10 @@ platformTabs.forEach((tab,index)=>{
   tab.addEventListener('keydown',event=>{let next;if(event.key==='ArrowLeft'||event.key==='ArrowRight')next=1-index;else if(event.key==='Home')next=0;else if(event.key==='End')next=1;else return;event.preventDefault();selectPlatformTab(next,true);});
 });
 const releaseQuery=new URLSearchParams(window.location.search);
-selectReleaseTab(releaseQuery.get('tab')==='notice'?0:1,false,false);
+const initialReleaseTab=releaseQuery.has('tab')
+  ? (releaseQuery.get('tab')==='notice'?0:1)
+  : (releaseQuery.has('os')?1:0);
+selectReleaseTab(initialReleaseTab,false,false);
 selectPlatformTab(releaseQuery.get('os')==='macos'?1:0,false,false);
 
 // Observe stable boxes and animate their contents so scrolling cannot retrigger itself.
@@ -73,7 +78,7 @@ if('IntersectionObserver' in window){
   const releaseObserver=new IntersectionObserver(entries=>{
     entries.forEach(entry=>{
       const group=releaseScrollGroups.get(entry.target);
-      if(!entry.isIntersecting){group.visible=false;stopReleaseMotion(entry.target);}
+      if(!entry.isIntersecting){group.visible=false;stopReleaseMotion(entry.target);if(entry.target===releasePanels[0])stopNoticeMotion();}
       else if(entry.intersectionRatio>=.1&&!entry.target.hidden&&!group.visible){group.visible=true;playReleaseMotion(entry.target);}
     });
   },{threshold:[0,.1]});
@@ -83,4 +88,25 @@ if('IntersectionObserver' in window){
 }
 releaseMotionPreference.addEventListener('change',()=>{
   if(releaseMotionPreference.matches)Array.from(releaseMotionRuns.keys()).forEach(stopReleaseMotion);
+});
+
+// Native details remain readable without motion; each opening gets a fresh finite run.
+function playNoticeMotion(body){
+  const started=[];
+  try{
+    playReleaseMotion(body,{items:()=>Array.from(body.children).map(item=>({
+      animate:typeof item.animate==='function'?(...args)=>{const animation=item.animate(...args);started.push(animation);return animation;}:undefined
+    })),unfold:true});
+  }catch{
+    Promise.allSettled(started.map(animation=>animation.finished));
+    stopReleaseMotion(body);
+    started.forEach(animation=>animation.cancel());
+  }
+}
+window.addEventListener('pagehide',stopNoticeMotion);
+releaseNoticeBodies.forEach(({details,body})=>{
+  details.addEventListener('toggle',()=>{
+    if(details.open&&!releasePanels[0].hidden)playNoticeMotion(body);
+    else stopReleaseMotion(body);
+  });
 });
