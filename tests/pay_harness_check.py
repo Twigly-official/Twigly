@@ -21,7 +21,7 @@ SAVED = {"name": "김저장", "phone": "01098765432", "email": "saved@example.co
 EMPTY = {"name": "", "phone": "", "email": "", "remember": False}
 # Pre-payment wording approved by the user on 2026-12-14 (ticket model, 7-day refund for unused tickets).
 TERMS = ("뽑기권 1장(뽑기 1회) 1,900원입니다. 결제가 완료되면 뽑기권 1장이 즉시 지급됩니다. "
-         "사용하지 않은 뽑기권은 지급일부터 7일 이내에 전액 환불을 요청할 수 있으며, 뽑기권으로 뽑기를 진행하면 디지털 콘텐츠 사용이 시작된 것으로 보아 청약철회(환불)가 제한됩니다. "
+         "사용하지 않은 뽑기권은 지급일 다음 날부터 7일 이내에 전액 환불을 요청할 수 있으며, 뽑기권으로 뽑기를 진행하면 디지털 콘텐츠 사용이 시작된 것으로 보아 청약철회(환불)가 제한됩니다. "
          "결제 후 주문 유효시간(15분)이 지나 뽑기권이 지급되지 않은 경우에는 결제 금액 전액이 자동으로 환불됩니다. 위 내용을 확인했으며 결제에 동의합니다.")
 NONE = {"all": False, "items": [False, False, False], "submitDisabled": True}
 ALL = {"all": True, "items": [True, True, True], "submitDisabled": False}
