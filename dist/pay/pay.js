@@ -1,11 +1,12 @@
 'use strict';
-// Twigly payment page. The Windows app opens /pay/?payment_id=twigly-<uuid> in the system browser.
+// Twigly payment page. The Windows app opens /pay/?payment_id=twigly-<32 lowercase hex> in the system browser
+// (order UUID without hyphens, 39 chars: KG Inicis limits the order id to 40). The legacy twigly-<uuid> form is still accepted.
 // Amount, store and channel always come from the server checkout response. The browser result of
 // the payment window is never trusted: success is shown only after the server's `complete` call.
 (() => {
   const API = 'https://ygovjotfqiawjidbvsya.supabase.co/functions/v1/twigly-api/v1/payments/portone/';
   const SDK_URL = 'https://cdn.portone.io/v2/browser-sdk.js';
-  const PAYMENT_ID = /^twigly-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+  const PAYMENT_ID = /^twigly-(?:[0-9a-f]{32}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/;
   const EMAIL = /^[A-Z0-9.!#$%&'*+/=?^_`{|}~-]{1,64}@(?:[A-Z0-9](?:[A-Z0-9-]{0,61}[A-Z0-9])?\.)+[A-Z0-9](?:[A-Z0-9-]{0,61}[A-Z0-9])?$/i;
   // One pay button opens the KG Inicis window with CARD; easy pay is chosen inside that window (user decision 2026-12-13).
   const PAY_METHOD = 'CARD';

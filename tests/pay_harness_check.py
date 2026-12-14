@@ -9,7 +9,12 @@ import http.server, json, os, subprocess, sys, threading, time
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BROWSERS = [r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe", r"C:\Program Files\Google\Chrome\Application\chrome.exe",
             "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge"]
-ID = "twigly-3f2b8c1e-8a4d-4c2b-9f1e-0123456789ab"
+# Current payment_id: twigly- + order UUID without hyphens (39 chars). KG Inicis maps PortOne paymentId to oid (1~40 chars).
+ID = "twigly-3f2b8c1e8a4d4c2b9f1e0123456789ab"
+ORDER_ID = "3f2b8c1e-8a4d-4c2b-9f1e-0123456789ab"
+LEGACY_ID = f"twigly-{ORDER_ID}"  # older form, still accepted by the page and the server
+OID_MAX = 40
+assert len(ID) == 39 <= OID_MAX and ID == "twigly-" + ORDER_ID.replace("-", "")
 DONE = "결제가 완료됐어요"
 KEY = "twigly.pay.buyer.v1"
 SAVED = {"name": "김저장", "phone": "01098765432", "email": "saved@example.com"}
@@ -112,6 +117,14 @@ CHECKS = {
     "invalid-missing": [notice("invalid"), lambda r: not r["calls"]],
     "invalid-format": [notice("invalid"), lambda r: not r["calls"]],
     "invalid-upper": [notice("invalid"), lambda r: not r["calls"]],
+    "invalid-legacy-upper": [notice("invalid"), lambda r: not r["calls"]],
+    "invalid-hex-long": [notice("invalid"), lambda r: not r["calls"]],
+    "invalid-hex-short": [notice("invalid"), lambda r: not r["calls"]],
+    "invalid-prefix": [notice("invalid"), lambda r: not r["calls"]],
+    "invalid-mixed-hyphens": [notice("invalid"), lambda r: not r["calls"]],
+    "legacy-id": [notice("done", DONE), lambda r: r["calls"][0]["path"] == f"checkout?payment_id={LEGACY_ID}",
+                  lambda r: len(r["payments"]) == 1 and r["payments"][0]["paymentId"] == LEGACY_ID,
+                  lambda r: [json.loads(c["body"]) for c in calls("complete")(r)] == [{"payment_id": LEGACY_ID}]],
     "pending": [only("pay-checkout"), lambda r: r["amount"] == "1,900원", lambda r: r["orderName"] == "동물 위젯 뽑기권 1장",
                 lambda r: r["remaining"] == "15:00 남음" and r["remainingLabel"] == "결제 가능 남은 시간",
                 lambda r: r["remainingRole"] == "timer" and r["remainingLive"] == "off" and r["activeTimers"] == 1,
@@ -144,6 +157,9 @@ CHECKS = {
                          "totalAmount": 1900, "currency": "KRW", "payMethod": "CARD"},
                      lambda r: r["payments"][0]["customer"] == {"fullName": "김테스트", "phoneNumber": "01012345678", "email": "buyer@example.com"},
                      lambda r: r["payments"][0]["redirectUrl"] == f"https://twigly-official.github.io/Twigly/pay/?payment_id={ID}",
+                     lambda r: r["payments"][0]["redirectUrl"] == "https://twigly-official.github.io/Twigly/pay/?payment_id=twigly-3f2b8c1e8a4d4c2b9f1e0123456789ab",
+                     # PortOne paymentId becomes the KG Inicis oid: must be 1~40 chars.
+                     lambda r: 1 <= len(r["payments"][0]["paymentId"]) <= OID_MAX,
                      # Countdown stops while the payment window is open and stays stopped after completion.
                      lambda r: r["timersDuringPayment"] == 0 and r["activeTimers"] == 0],
     "window-cancel": [only("pay-checkout"), lambda r: len(r["payments"]) == 1 and r["payments"][0]["payMethod"] == "CARD",

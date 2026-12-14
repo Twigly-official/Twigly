@@ -11,11 +11,14 @@
 <script>
 'use strict';
 (async () => {
-  const ID = 'twigly-3f2b8c1e-8a4d-4c2b-9f1e-0123456789ab';
+  // Current payment_id: twigly- + order UUID without hyphens (39 chars, KG Inicis oid limit 40). LEGACY_ID: older twigly-<uuid>, still accepted.
+  const ID = 'twigly-3f2b8c1e8a4d4c2b9f1e0123456789ab';
+  const ORDER_ID = '3f2b8c1e-8a4d-4c2b-9f1e-0123456789ab';
+  const LEGACY_ID = `twigly-${ORDER_ID}`;
   const NOW = Date.parse('2026-12-08T06:00:00Z');
   const FUTURE = '2026-12-08T06:15:00Z', PAST = '2026-12-08T05:59:00Z';
-  const pending = (over = {}) => ({ order_id: ID.slice(7), payment_id: ID, status: 'pending', amount: 1900, currency: 'KRW', order_name: '동물 위젯 뽑기권 1장', store_id: 'store-test-fake', channel_key: 'channel-key-test-fake', expires_at: FUTURE, ...over });
-  const final = status => ({ order_id: ID.slice(7), payment_id: ID, status });
+  const pending = (over = {}) => ({ order_id: ORDER_ID, payment_id: ID, status: 'pending', amount: 1900, currency: 'KRW', order_name: '동물 위젯 뽑기권 1장', store_id: 'store-test-fake', channel_key: 'channel-key-test-fake', expires_at: FUTURE, ...over });
+  const final = status => ({ order_id: ORDER_ID, payment_id: ID, status });
   const err = (status, code) => ({ status, body: { error: { code, request_id: 'r' } } });
   const ok = body => ({ status: 200, body });
   const S = new URLSearchParams(location.search).get('s');
@@ -32,6 +35,13 @@
     'invalid-missing': { search: '' },
     'invalid-format': { search: '?payment_id=abc' },
     'invalid-upper': { search: `?payment_id=${ID.toUpperCase()}` },
+    'invalid-legacy-upper': { search: `?payment_id=${LEGACY_ID.toUpperCase()}` },
+    'invalid-hex-long': { search: `?payment_id=${ID}0` },
+    'invalid-hex-short': { search: `?payment_id=${ID.slice(0, -1)}` },
+    'invalid-prefix': { search: `?payment_id=sbx-${ID.slice(7)}` },
+    'invalid-mixed-hyphens': { search: `?payment_id=twigly-${ORDER_ID.replace('-', '')}` },
+    // Legacy twigly-<uuid> links (issued before the 40-char fix) still load and pay with the server's payment_id.
+    'legacy-id': { search: `?payment_id=${LEGACY_ID}`, checkout: [ok(pending({ payment_id: LEGACY_ID }))], complete: [ok({ order_id: ORDER_ID, payment_id: LEGACY_ID, status: 'paid' })], payment: { paymentId: LEGACY_ID }, buyer: BUYER, clicks: ['pay-submit'] },
     'pending': { search: q, checkout: [ok(pending())] },
     'pending-short': { search: q, checkout: [ok(pending({ expires_at: at(70) }))] },
     // Countdown: advance = fake-clock steps in ms; a snapshot is recorded after each step.
@@ -64,7 +74,7 @@
     'return-success': { search: `${q}&paymentId=${ID}&transactionType=PAYMENT&txId=tx`, complete: [ok(final('paid'))] },
     'return-fail': { search: `${q}&paymentId=${ID}&code=FAILURE_TYPE_PG&message=%EC%B7%A8%EC%86%8C&pgCode=PG-77&pgMessage=%EA%B1%B0%EC%A0%88`, checkout: [ok(pending())], complete: [err(409, 'PAYMENT_FAILED')] },
     'return-fail-but-paid': { search: `${q}&paymentId=${ID}&code=FAILURE_TYPE_PG`, complete: [ok(final('paid'))] },
-    'return-mismatch': { search: `${q}&paymentId=twigly-00000000-0000-0000-0000-000000000000` },
+    'return-mismatch': { search: `${q}&paymentId=twigly-00000000000000000000000000000000` },
     'sdk-fail': { search: q, checkout: [ok(pending())], sdkFail: true, buyer: BUYER, clicks: ['pay-submit'] },
     // requestPayment itself throws (e.g. the SDK rejects the request): the page must log it and stay usable.
     'window-throw': { search: q, checkout: [ok(pending())], payment: 'throw', buyer: BUYER, clicks: ['pay-submit'] },
