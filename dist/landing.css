@@ -232,6 +232,7 @@
 .pricing-amount strong{font-size:44px;font-weight:750;letter-spacing:-1.5px}
 .pricing-amount span{font-size:21px;font-weight:600}
 .pricing-ticket-copy>p{margin-top:16px;font-size:13px;line-height:1.9}
+.pricing-ticket>.pricing-odds{flex:0 0 100%;margin:0;font-size:13px;line-height:1.9}
 .pricing-catalog-heading{display:flex;align-items:baseline;justify-content:space-between;gap:16px}
 .pricing-catalog-heading h3{font-size:21px}
 .pricing-catalog-heading>span{color:var(--muted);font-size:13px;white-space:nowrap}
