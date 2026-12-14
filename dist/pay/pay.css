@@ -3,46 +3,86 @@
 .pay-home-link{font-size:14px;font-weight:500;color:#59665f;padding:12px 4px}
 .pay-home-link:hover{color:var(--green-accessible)}
 .pay-main{background:var(--canvas);border-bottom:1px solid var(--line);padding:48px 0 72px}
-.pay-wrap{width:min(640px,calc(100% - 40px));margin-inline:auto}
-.pay-title{font-size:32px;font-weight:750;margin-bottom:24px}
-.pay-card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:32px}
-.pay-card h2{font-size:22px;font-weight:700;margin-bottom:18px;outline:none}
+.pay-wrap{width:min(560px,calc(100% - 40px));margin-inline:auto}
+.pay-title{margin:0 0 24px;font-size:30px;font-weight:750;text-align:left}
+.pay-card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:32px;box-shadow:0 8px 28px rgba(26,41,33,.05)}
+.pay-card h2{font-size:18px;font-weight:700;margin-bottom:16px;outline:none;letter-spacing:-.02em}
 .pay-loading{display:flex;align-items:center;gap:14px}
 .pay-spinner{width:22px;height:22px;border-radius:50%;border:3px solid var(--soft);border-top-color:var(--green);animation:pay-spin .9s linear infinite;flex-shrink:0}
 @keyframes pay-spin{to{transform:rotate(360deg)}}
-.pay-summary{margin:0;display:grid;gap:12px;padding-bottom:22px;border-bottom:1px solid var(--line)}
-.pay-summary>div{display:grid;grid-template-columns:120px minmax(0,1fr);gap:16px;align-items:baseline}
-.pay-summary dt{font-size:14px;color:var(--muted);font-weight:600}
-.pay-summary dd{margin:0;font-size:16px;font-weight:600}
-.pay-amount{font-size:22px!important;font-weight:750!important;color:var(--green-accessible)}
-.pay-hint{font-size:13px;color:var(--muted);font-weight:400;margin-left:4px}
-.pay-notice{margin:22px 0;padding:18px 20px;background:var(--soft);border-radius:10px}
-.pay-notice h3{font-size:15px;font-weight:700;margin-bottom:8px}
-.pay-notice ul{margin:0;padding-left:18px;display:grid;gap:6px}
-.pay-notice li{font-size:14px;line-height:1.7;color:var(--ink)}
-.pay-form fieldset{border:0;margin:0;padding:0;display:grid;gap:6px}
-.pay-form legend{font-size:15px;font-weight:700;padding:0;margin-bottom:4px}
-.pay-form .pay-hint{margin:0 0 8px}
+/* Order item */
+.pay-item{display:flex;align-items:center;gap:16px}
+.pay-item-icon{display:grid;place-items:center;width:56px;height:56px;border-radius:12px;background:var(--soft);color:var(--green-accessible);flex-shrink:0}
+.pay-item-icon svg{display:block}
+.pay-item-text{min-width:0}
+.pay-item-name{font-size:17px;font-weight:700;color:var(--ink);overflow-wrap:anywhere}
+.pay-item-desc{margin-top:2px;font-size:14px;color:var(--muted)}
+.pay-odds{margin:16px 0 0;padding:14px 16px;border-radius:10px;background:var(--canvas);font-size:13px;line-height:1.65;color:var(--muted)}
+.pay-odds .pay-odds-title{font-size:14px;font-weight:700;color:var(--ink);margin:0 0 6px;letter-spacing:-.02em}
+.pay-odds-points{margin:0;padding:0 0 0 18px;display:grid;gap:2px}
+.pay-odds-table{width:100%;margin:10px 0 0;border-collapse:separate;border-spacing:0;background:#fff;border:1px solid var(--line);border-radius:8px;overflow:hidden;font-size:13px;font-variant-numeric:tabular-nums}
+.pay-odds-table th,.pay-odds-table td{padding:7px 10px;text-align:left;border-bottom:1px solid var(--line)}
+.pay-odds-table tbody tr:last-child td{border-bottom:0}
+.pay-odds-table th{font-size:12px;font-weight:600;color:var(--muted);background:var(--soft)}
+.pay-odds-table td{color:var(--ink)}
+.pay-odds-table td:last-child,.pay-odds-table th:last-child{text-align:right}
+.pay-odds-table td:last-child{font-weight:700;color:var(--green-accessible)}
+.pay-odds-foot{margin:8px 0 0;font-size:12px}
+.pay-odds a{color:var(--green-accessible);text-decoration:underline;text-underline-offset:3px;white-space:nowrap}
+.pay-summary{margin:20px 0 0;display:grid;gap:12px;padding:20px 0 22px;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.pay-summary>div{display:flex;justify-content:space-between;align-items:baseline;gap:16px}
+.pay-summary dt{font-size:14px;color:var(--muted);font-weight:600;flex-shrink:0}
+.pay-summary dd{margin:0;font-size:15px;font-weight:600;color:var(--ink);text-align:right}
+.pay-remaining{font-variant-numeric:tabular-nums}
+.pay-remaining[data-urgent=true]{color:#b3261e}
+.pay-amount{font-size:24px!important;font-weight:750!important;color:var(--green-accessible)!important}
+.pay-hint{font-size:13px;color:var(--muted);font-weight:400}
+/* Buyer form */
+.pay-form fieldset{border:0;margin:0;padding:0;min-width:0}
+.pay-form .pay-buyer{display:grid;gap:6px;margin-top:22px}
+.pay-form legend{font-size:18px;font-weight:700;padding:0;color:var(--ink);letter-spacing:-.02em}
+.pay-buyer .pay-hint{margin:0 0 6px}
 .pay-form label{font-size:14px;font-weight:600;margin-top:8px}
 .pay-form input[type=text],.pay-form input[type=tel],.pay-form input[type=email]{width:100%;min-height:48px;padding:11px 14px;border:1px solid #cfdcd3;border-radius:8px;background:#fff;color:var(--ink);font-size:16px}
+.pay-form input::placeholder{color:#9aa6a0}
 .pay-form input:focus-visible{outline:2px solid var(--green);outline-offset:2px}
 .pay-form input[aria-invalid=true]{border-color:#b3261e}
 .pay-form .pay-remember{display:flex;gap:10px;align-items:center;margin-top:12px;font-weight:500;color:var(--ink);cursor:pointer}
-.pay-remember input{width:20px;height:20px;margin:0;flex-shrink:0;accent-color:var(--green-accessible)}
-.pay-remember input:focus-visible{outline:2px solid var(--green);outline-offset:3px}
-.pay-form .pay-notice{margin:24px 0 0}
-.pay-form .pay-consent{display:flex;gap:12px;align-items:flex-start;margin:0;font-size:14px;font-weight:500;line-height:1.75;color:var(--ink);cursor:pointer}
-.pay-consent input{width:22px;height:22px;margin:1px 0 0;flex-shrink:0;accent-color:var(--green-accessible)}
-.pay-consent input:focus-visible{outline:2px solid var(--green);outline-offset:3px}
+.pay-remember input,.pay-consent input{width:20px;height:20px;margin:0;flex-shrink:0;accent-color:var(--green-accessible)}
+.pay-remember input:focus-visible,.pay-consent input:focus-visible{outline:2px solid var(--green);outline-offset:3px}
+.pay-buyer .pay-buyer-note{margin:2px 0 0;font-size:12px;line-height:1.7}
+/* Refund notice (always visible) and consents */
+.pay-notice{margin:24px 0 0;padding:16px 18px;background:var(--soft);border-radius:10px}
+.pay-notice h3{font-size:15px;font-weight:700;margin-bottom:6px;letter-spacing:-.02em}
+.pay-notice p{font-size:13px;line-height:1.75;color:var(--ink)}
+.pay-consents{margin-top:16px!important;border:1px solid var(--line)!important;border-radius:10px;padding:4px 16px 12px!important}
+.pay-form .pay-consent{display:flex;gap:10px;align-items:flex-start;margin:0;font-size:14px;font-weight:500;line-height:1.6;color:var(--ink);cursor:pointer}
+.pay-consent input{margin-top:1px}
+.pay-form .pay-consent-all{padding:12px 0;border-bottom:1px solid var(--line);font-weight:700;font-size:15px}
+.pay-consent-list{list-style:none;margin:0;padding:0;display:grid;gap:10px;padding-top:12px}
+.pay-consent-list li{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:4px 12px}
+.pay-consent-list .pay-consent{flex:1 1 280px;font-size:13px}
+.pay-consent-links{display:flex;gap:12px}
+.pay-consent-link{font-size:12px;line-height:1.9;color:var(--muted);text-decoration:underline;text-underline-offset:3px;white-space:nowrap}
+.pay-consent-link:hover{color:var(--green-accessible)}
+.pay-consent-detail{flex-basis:100%;margin:0 0 0 30px;font-size:12px;line-height:1.6;color:var(--muted)}
 .pay-error{margin-top:16px;padding:12px 14px;border-radius:8px;background:#fdecea;color:#8c1d18;font-size:14px}
-.pay-form .pay-method-hint{display:block;margin:16px 0 0}
-.pay-methods{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:10px}
-.pay-method{min-height:52px;width:100%;font-size:16px}
-.pay-method:disabled,.pay-result-actions .button:disabled{opacity:.55;transform:none}
+.pay-form .pay-submit-hint{display:block;margin:16px 0 0}
+/* Pay button */
+.pay-submit{width:100%;min-height:56px;margin-top:14px;font-size:17px;font-weight:700;border-radius:10px}
+.pay-submit:disabled,.pay-result-actions .button:disabled{opacity:.55;transform:none}
+.pay-secure{display:flex;align-items:center;justify-content:center;gap:6px;margin-top:12px;font-size:13px;color:var(--muted)}
+.pay-secure svg{display:block;color:var(--green-accessible)}
+/* Result screens */
 .pay-result{text-align:center;padding:44px 32px}
 .pay-result p{font-size:16px;line-height:1.75;color:var(--ink)}
 .pay-result-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:12px;margin-top:24px}
 .pay-result-actions .button{min-height:48px}
 .pay-result-actions:not(:has(:not([hidden]))){display:none}
-@media(max-width:560px){.pay-main{padding:28px 0 48px}.pay-title{font-size:26px}.pay-card{padding:22px 18px}.pay-summary>div{grid-template-columns:1fr;gap:2px}.pay-methods{grid-template-columns:1fr}.pay-result{padding:32px 18px}}
+/* Business info: always shown on this page (card review), no disclosure toggle. */
+.pay-body .footer-identity{padding-bottom:10px}
+.pay-business-heading{margin:0 0 0 auto;width:60%;text-align:right;font-size:12px;font-weight:600;letter-spacing:0;color:var(--muted)}
+.pay-body .pay-business .footer-business-details{padding-top:4px}
+@media(max-width:760px){.pay-business-heading{width:100%}}
+@media(max-width:560px){.pay-odds{padding:12px}.pay-odds-table th,.pay-odds-table td{padding:6px 8px}.pay-main{padding:28px 0 48px}.pay-title{font-size:24px;margin-bottom:18px}.pay-card{padding:22px 18px}.pay-item-icon{width:48px;height:48px}.pay-amount{font-size:21px!important}.pay-consents{padding:4px 12px 12px!important}.pay-consent-detail{margin-left:0}.pay-result{padding:32px 18px}}
 @media(prefers-reduced-motion:reduce){.pay-spinner{animation:none}}

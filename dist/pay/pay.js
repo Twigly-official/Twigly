@@ -7,27 +7,29 @@
   const SDK_URL = 'https://cdn.portone.io/v2/browser-sdk.js';
   const PAYMENT_ID = /^twigly-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
   const EMAIL = /^[A-Z0-9.!#$%&'*+/=?^_`{|}~-]{1,64}@(?:[A-Z0-9](?:[A-Z0-9-]{0,61}[A-Z0-9])?\.)+[A-Z0-9](?:[A-Z0-9-]{0,61}[A-Z0-9])?$/i;
-  const METHODS = ['CARD', 'EASY_PAY'];
+  // One pay button opens the KG Inicis window with CARD; easy pay is chosen inside that window (user decision 2026-12-13).
+  const PAY_METHOD = 'CARD';
   const TRANSIENT = new Set(['NETWORK', 'TIMEOUT', 'PAYMENT_PROVIDER_UNAVAILABLE', 'SERVER_UNAVAILABLE', 'PAYMENT_RATE_LIMITED', 'BAD_RESPONSE']);
   const RETRY_DELAYS = [1000, 2000, 4000];
   const FAILURE_TEXT = '결제가 취소되었거나 완료되지 않았어요. 결제된 금액은 없으며 다시 시도할 수 있어요.';
-  const CONSENT_ERROR = '결제 전 안내를 확인하고 동의해 주세요.';
+  const CONSENT_ERROR = '결제 전 안내를 확인하고 필수 항목에 모두 동의해 주세요.';
   // Opt-in "remember in this browser" (user decision 2026-12-13): buyer fields only, this device only,
   // never sent to the Twigly server. Written only after a payment attempt passes validation.
   const BUYER_KEY = 'twigly.pay.buyer.v1';
 
-  class APIError extends Error { constructor(code, status) { super(code); this.code = code; this.status = status; } }
+  class APIError extends Error { constructor(code, status, requestId) { super(code); this.code = code; this.status = status; this.requestId = requestId; } }
+  const LOG_PREFIX = '[Twigly pay]';
 
   async function start(env) {
     const $ = id => env.document.getElementById(id);
     const ui = {
       status: $('pay-status'), loading: $('pay-loading'), loadingText: $('pay-loading-text'),
       checkout: $('pay-checkout'), checkoutHeading: $('pay-checkout-heading'), orderName: $('pay-order-name'),
-      amount: $('pay-amount'), expires: $('pay-expires'), form: $('pay-form'), name: $('pay-name'), phone: $('pay-phone'),
-      email: $('pay-email'), remember: $('pay-remember'), consent: $('pay-consent'), error: $('pay-error'), card: $('pay-card'), easy: $('pay-easy'),
+      amount: $('pay-amount'), remaining: $('pay-remaining'), remainingLive: $('pay-remaining-live'), form: $('pay-form'), name: $('pay-name'), phone: $('pay-phone'),
+      email: $('pay-email'), remember: $('pay-remember'), consentAll: $('pay-consent-all'), error: $('pay-error'), submit: $('pay-submit'),
+      consents: ['pay-consent-purchase', 'pay-consent-terms', 'pay-consent-privacy'].map($),
       notice: $('pay-notice'), noticeTitle: $('pay-notice-title'), noticeText: $('pay-notice-text'), retry: $('pay-retry'), help: $('pay-help')
     };
-    const buttons = [ui.card, ui.easy];
     let order = null, busy = false, retryAction = null, expiryTimer = null, sdk = null;
 
     const announce = text => { ui.status.textContent = ''; ui.status.textContent = text; };
@@ -46,28 +48,94 @@
       show(ui.notice); announce(`${title}. ${text}`);
       ui.noticeTitle.focus();
     }
-    // Payment buttons stay disabled until the pre-payment notice is agreed to (user decision 2026-12-08).
-    function updateButtons() { for (const button of buttons) button.disabled = busy || !ui.consent.checked; }
+    // The pay button stays disabled until every required consent (refund notice / purchase, terms,
+    // privacy and processing) is checked (user decisions 2026-12-08, 2026-12-13).
+    const consented = () => ui.consents.every(box => box.checked);
+    function updateButtons() { ui.submit.disabled = busy || !consented(); }
+    function syncConsentAll() { ui.consentAll.checked = consented(); }
+    // The countdown runs only while the checkout form is usable: it stops while the payment window is
+    // open (busy) and restarts when the window closes without a completed payment.
     function setBusy(value) {
       busy = value;
       updateButtons();
       ui.form.setAttribute('aria-busy', String(value));
+      if (value) clearExpiryTimer(); else if (order) startCountdown();
     }
     function formError(text) { ui.error.textContent = text; ui.error.hidden = !text; }
     function clearExpiryTimer() { if (expiryTimer !== null) { env.clearTimeout(expiryTimer); expiryTimer = null; } }
+
+    // ---- Developer console diagnostics (env.console; the screen wording is unchanged) ----
+    // Only error codes and the payment id are written. Buyer name/phone/email, storeId and channelKey never are.
+    function logDiag(level, label, detail) {
+      try { const out = env.console; if (out && typeof out[level] === 'function') out[level](`${LOG_PREFIX} ${label}`, detail); } catch { /* ignore */ }
+    }
+    const text = value => (typeof value === 'string' || typeof value === 'number' ? String(value) : undefined);
+    // PortOne failure result (window response or redirect query): code, message, pgCode, pgMessage, paymentId.
+    function logPortOneFailure(result, source) {
+      logDiag('warn', 'PortOne requestPayment failed', {
+        source, code: text(result.code), message: text(result.message), pgCode: text(result.pgCode), pgMessage: text(result.pgMessage), paymentId: text(result.paymentId)
+      });
+    }
+    function logException(label, error) {
+      logDiag('error', label, { name: text(error?.name) ?? typeof error, message: text(error?.message) ?? text(error), stack: text(error?.stack) });
+    }
+
+    // ---- Remaining time (countdown from the server's expires_at, read through env.now()) ----
+    // Shown as "mm:ss 남음" and updated every second. Screen readers are not told every tick
+    // (role=timer, aria-live=off); a polite message is announced only at 5 minutes and 1 minute left.
+    const ANNOUNCE_AT = [300, 60];
+    let lastSeconds = null;
+    function formatRemaining(seconds) {
+      return `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')} 남음`;
+    }
+    function renderRemaining(ms) {
+      const seconds = Math.max(0, Math.ceil(ms / 1000));
+      ui.remaining.textContent = formatRemaining(seconds);
+      ui.remaining.dataset.urgent = String(seconds <= 60);
+      if (lastSeconds !== null) {
+        const crossed = ANNOUNCE_AT.find(mark => lastSeconds > mark && seconds <= mark && seconds > 0);
+        if (crossed) ui.remainingLive.textContent = `결제 가능 시간이 ${crossed / 60}분 남았어요.`;
+      }
+      lastSeconds = seconds;
+      return seconds;
+    }
+    function startCountdown() {
+      clearExpiryTimer();
+      lastSeconds = null; ui.remainingLive.textContent = '';
+      tick();
+    }
+    function tick() {
+      expiryTimer = null;
+      if (!order || busy) return;
+      const left = Date.parse(order.expires_at) - env.now();
+      renderRemaining(left);
+      // At zero, re-read the order: the server answer (usually the expired screen) replaces the form,
+      // so nobody pays for an order the server would refund.
+      if (left <= 0) return loadCheckout();
+      // Next tick when the displayed second changes.
+      expiryTimer = env.setTimeout(tick, Math.min(left % 1000 || 1000, left));
+    }
 
     async function call(path, init) {
       let response;
       try {
         response = await env.fetch(API + path, { mode: 'cors', credentials: 'omit', redirect: 'error', cache: 'no-store', signal: env.timeout(20000), ...init });
       } catch (error) {
-        throw new APIError(error && error.name === 'TimeoutError' ? 'TIMEOUT' : 'NETWORK', 0);
+        const failure = new APIError(error && error.name === 'TimeoutError' ? 'TIMEOUT' : 'NETWORK', 0);
+        logDiag('warn', 'API request failed', { endpoint: endpointName(path), code: failure.code, status: 0, error: text(error?.name) });
+        throw failure;
       }
       const body = await response.json().catch(() => null);
-      if (!response.ok) throw new APIError(body?.error?.code || (response.status >= 500 ? 'SERVER_UNAVAILABLE' : 'UNKNOWN'), response.status);
-      if (!body || typeof body !== 'object') throw new APIError('BAD_RESPONSE', response.status);
+      let failure = null;
+      if (!response.ok) failure = new APIError(body?.error?.code || (response.status >= 500 ? 'SERVER_UNAVAILABLE' : 'UNKNOWN'), response.status, text(body?.error?.request_id));
+      else if (!body || typeof body !== 'object') failure = new APIError('BAD_RESPONSE', response.status);
+      if (failure) {
+        logDiag('warn', 'API request failed', { endpoint: endpointName(path), code: failure.code, status: failure.status, ...(failure.requestId ? { request_id: failure.requestId } : {}) });
+        throw failure;
+      }
       return body;
     }
+    const endpointName = path => path.split('?')[0];
     async function withRetry(task, retryable) {
       for (let attempt = 0; ; attempt++) {
         try { return await task(); }
@@ -81,11 +149,11 @@
     // ---- Server state -> screen ----
     function showFinalStatus(status) {
       if (status === 'paid' || status === 'fulfilled')
-        return notice('결제가 완료됐어요', 'Twigly 앱으로 돌아가면 뽑기가 시작돼요. 이 창은 닫아도 괜찮아요.', { state: 'done' }), true;
+        return notice('결제가 완료됐어요', '뽑기권 1장이 지급됐어요. Twigly 앱에서 원할 때 사용할 수 있어요. 이 창은 닫아도 괜찮아요.', { state: 'done' }), true;
       if (status === 'expired')
         return notice('주문 시간이 지났어요', '이 주문은 결제할 수 없어요. Twigly 앱에서 다시 시도해 주세요.', { state: 'expired' }), true;
       if (status === 'refund_required')
-        return notice('자동으로 전액 환불될 예정이에요', '주문 유효 시각이 지난 뒤 결제가 확인되어 뽑기가 진행되지 않았어요. 결제한 금액은 결제 수단으로 전액 환불돼요. Twigly 앱에서 다시 시도할 수 있어요.', { state: 'refund_required', help: true }), true;
+        return notice('자동으로 전액 환불될 예정이에요', '뽑기권을 지급할 수 없어 결제 금액이 전액 자동 환불돼요. 탈퇴로 계정 연결이 끊긴 주문이나 보유할 수 있는 뽑기권 수를 넘은 주문이 해당돼요. 환불 금액이 결제 수단에 반영되기까지 카드사·결제사에 따라 며칠이 걸릴 수 있어요.', { state: 'refund_required', help: true }), true;
       if (status === 'refunded')
         return notice('환불이 완료된 주문이에요', '이 주문의 결제는 전액 환불 처리됐어요. 환불 금액이 결제 수단에 반영되기까지 카드사·결제사에 따라 며칠이 걸릴 수 있어요.', { state: 'refunded', help: true }), true;
       return false;
@@ -98,9 +166,6 @@
     }
     function formatAmount(amount, currency) {
       return currency === 'KRW' ? `${amount.toLocaleString('ko-KR')}원` : `${amount.toLocaleString('ko-KR')} ${currency}`;
-    }
-    function formatTime(iso) {
-      return new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', month: 'long', day: 'numeric', weekday: 'short', hour: 'numeric', minute: '2-digit' }).format(new Date(iso));
     }
 
     async function loadCheckout(failureText = '') {
@@ -116,15 +181,12 @@
       order = value;
       ui.orderName.textContent = value.order_name;
       ui.amount.textContent = formatAmount(value.amount, value.currency);
-      ui.expires.textContent = formatTime(value.expires_at);
-      ui.expires.setAttribute('datetime', value.expires_at);
+      ui.submit.textContent = `${formatAmount(value.amount, value.currency)} 결제하기`;
       formError(failureText);
-      setBusy(false);
       show(ui.checkout);
-      announce(failureText || `${value.order_name}, ${formatAmount(value.amount, value.currency)}. 결제 수단을 선택해 주세요.`);
+      setBusy(false); // starts the countdown
+      announce(failureText || `${value.order_name}, ${formatAmount(value.amount, value.currency)}. 결제 가능 시간 ${Math.ceil((Date.parse(value.expires_at) - env.now()) / 60000)}분 남음. 결제자 정보를 입력하고 필수 항목에 동의해 주세요.`);
       ui.checkoutHeading.focus();
-      // Close the window on expiry so nobody pays for an order the server will refund.
-      expiryTimer = env.setTimeout(() => { expiryTimer = null; if (!busy) loadCheckout(); }, Math.min(Date.parse(value.expires_at) - env.now() + 1000, 2147483647));
       loadSDK().catch(() => {});
     }
     function checkoutError(error) {
@@ -186,13 +248,14 @@
         formError(invalid[0][1]); ui[invalid[0][0]].focus();
         return null;
       }
-      if (!ui.consent.checked) { formError(CONSENT_ERROR); ui.consent.focus(); return null; }
+      const missing = ui.consents.find(box => !box.checked);
+      if (missing) { formError(CONSENT_ERROR); missing.focus(); return null; }
       if (ui.remember.checked) rememberBuyer(value);
       return { fullName: value.name, phoneNumber: value.phone, email: value.email };
     }
 
-    async function pay(method) {
-      if (busy || !order || !METHODS.includes(method)) return;
+    async function pay() {
+      if (busy || !order) return;
       formError('');
       const customer = buyer();
       if (!customer) return;
@@ -201,18 +264,19 @@
       announce('결제창을 여는 중이에요.');
       let portOne;
       try { portOne = await loadSDK(); }
-      catch { setBusy(false); formError('결제창을 불러오지 못했어요. 네트워크 연결을 확인하고 다시 시도해 주세요.'); return; }
+      catch (error) { logException('PortOne SDK load failed', error); setBusy(false); formError('결제창을 불러오지 못했어요. 네트워크 연결을 확인하고 다시 시도해 주세요.'); return; }
       const request = {
         storeId: order.store_id, channelKey: order.channel_key, paymentId: order.payment_id, orderName: order.order_name,
-        totalAmount: order.amount, currency: order.currency, payMethod: method, customer,
+        totalAmount: order.amount, currency: order.currency, payMethod: PAY_METHOD, customer,
         // Mobile browsers return here with the result in the query string (handled by resumeFromRedirect).
         redirectUrl: `${env.pageURL()}?payment_id=${encodeURIComponent(order.payment_id)}`
       };
       let response;
       try { response = await portOne.requestPayment(request); }
-      catch { setBusy(false); formError('결제창을 열지 못했어요. 잠시 후 다시 시도해 주세요.'); return; }
+      catch (error) { logException('PortOne requestPayment threw', error); setBusy(false); formError('결제창을 열지 못했어요. 잠시 후 다시 시도해 주세요.'); return; }
       if (response == null) { loading('결제창으로 이동하고 있어요.'); return; } // redirect flow
       if (response.code !== undefined && response.code !== null) {
+        logPortOneFailure({ ...response, paymentId: response.paymentId ?? order.payment_id }, 'window');
         // Contract §5.3: call `complete` whatever the window reported. A failure report is usually
         // final, but if the server finds the payment PAID we show that instead of asking to pay again.
         if (await settledDespiteFailure()) return;
@@ -261,11 +325,13 @@
     }
 
     // ---- Wiring ----
-    for (const button of buttons) button.addEventListener('click', () => pay(button.dataset.method));
+    ui.submit.addEventListener('click', () => pay());
     ui.form.addEventListener('submit', event => event.preventDefault());
     ui.remember.addEventListener('change', () => { if (!ui.remember.checked) forgetBuyer(); });
     restoreBuyer();
-    ui.consent.addEventListener('change', () => { updateButtons(); if (ui.consent.checked && ui.error.textContent === CONSENT_ERROR) formError(''); });
+    const consentChanged = () => { syncConsentAll(); updateButtons(); if (consented() && ui.error.textContent === CONSENT_ERROR) formError(''); };
+    ui.consentAll.addEventListener('change', () => { for (const box of ui.consents) box.checked = ui.consentAll.checked; consentChanged(); });
+    for (const box of ui.consents) box.addEventListener('change', consentChanged);
     ui.retry.addEventListener('click', () => {
       if (!retryAction || ui.retry.disabled) return;
       ui.retry.disabled = true;
@@ -280,7 +346,10 @@
     if (returned) {
       env.replaceURL(`?payment_id=${encodeURIComponent(paymentId)}`);
       if (params.has('paymentId') && params.get('paymentId') !== paymentId) return invalidLink();
-      if (params.has('code')) { loading('결제 결과를 확인하고 있어요.'); return (await settledDespiteFailure()) || loadCheckout(FAILURE_TEXT); }
+      if (params.has('code')) {
+        logPortOneFailure({ code: params.get('code'), message: params.get('message') ?? undefined, pgCode: params.get('pgCode') ?? undefined,
+          pgMessage: params.get('pgMessage') ?? undefined, paymentId: params.get('paymentId') ?? paymentId }, 'redirect');
+        loading('결제 결과를 확인하고 있어요.'); return (await settledDespiteFailure()) || loadCheckout(FAILURE_TEXT); }
       return confirm(true);
     }
     return loadCheckout();
@@ -295,6 +364,7 @@
       setTimeout: (fn, ms) => window.setTimeout(fn, ms), clearTimeout: id => window.clearTimeout(id),
       timeout: ms => (typeof AbortSignal.timeout === 'function' ? AbortSignal.timeout(ms) : undefined),
       getPortOne: () => window.PortOne,
+      console: window.console, // diagnostics only (logDiag); the harness swaps it to record calls
       storage: () => window.localStorage, // may throw (blocked storage); callers guard it
       loadScript: src => new Promise((resolve, reject) => {
         const script = document.createElement('script');
