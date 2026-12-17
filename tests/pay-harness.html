@@ -17,7 +17,7 @@
   const LEGACY_ID = `twigly-${ORDER_ID}`;
   const NOW = Date.parse('2026-12-08T06:00:00Z');
   const FUTURE = '2026-12-08T06:15:00Z', PAST = '2026-12-08T05:59:00Z';
-  const pending = (over = {}) => ({ order_id: ORDER_ID, payment_id: ID, status: 'pending', amount: 1900, currency: 'KRW', order_name: '동물 위젯 뽑기권 1장', store_id: 'store-test-fake', channel_key: 'channel-key-test-fake', expires_at: FUTURE, ...over });
+  const pending = (over = {}) => ({ order_id: ORDER_ID, payment_id: ID, status: 'pending', amount: 1900, currency: 'KRW', order_name: '동물 위젯 뽑기 1회', store_id: 'store-test-fake', channel_key: 'channel-key-test-fake', expires_at: FUTURE, ...over });
   const final = status => ({ order_id: ORDER_ID, payment_id: ID, status });
   const err = (status, code) => ({ status, body: { error: { code, request_id: 'r' } } });
   const ok = body => ({ status: 200, body });
@@ -59,7 +59,7 @@
     'unavailable': { search: q, checkout: [err(503, 'PAYMENT_UNAVAILABLE')] },
     'checkout-transient': { search: q, checkout: [err(503, 'SERVER_UNAVAILABLE'), 'network', ok(pending())] },
     'checkout-bad-body': { search: q, checkout: [ok(pending({ amount: '1900' }))] },
-    'card-success': { search: q, checkout: [ok(pending())], complete: [ok(final('paid'))], payment: { paymentId: ID, transactionType: 'PAYMENT', txId: 'tx' }, buyer: BUYER, clicks: ['pay-submit', 'pay-submit', 'pay-submit'] },
+    'card-success': { search: q, checkout: [ok(pending())], complete: [ok(final('fulfilled'))], payment: { paymentId: ID, transactionType: 'PAYMENT', txId: 'tx' }, buyer: BUYER, clicks: ['pay-submit', 'pay-submit', 'pay-submit'] },
     'window-cancel': { search: q, checkout: [ok(pending())], complete: [err(409, 'PAYMENT_NOT_COMPLETED')], payment: { code: 'FAILURE_TYPE_PG', message: '사용자가 결제를 취소했습니다', paymentId: ID }, buyer: BUYER, clicks: ['pay-submit'] },
     'window-cancel-but-paid': { search: q, checkout: [ok(pending())], complete: [ok(final('paid'))], payment: { code: 'FAILURE_TYPE_TIMEOUT', paymentId: ID }, buyer: BUYER, clicks: ['pay-submit'] },
     'buyer-missing': { search: q, checkout: [ok(pending())], buyer: { name: '', phone: '', email: '', consent: true }, clicks: ['pay-submit'] },
@@ -71,7 +71,7 @@
     'complete-mismatch': { search: q, checkout: [ok(pending())], complete: [err(409, 'PAYMENT_MISMATCH')], payment: { paymentId: ID }, buyer: BUYER, clicks: ['pay-submit'] },
     'complete-refund': { search: q, checkout: [ok(pending())], complete: [ok(final('refund_required'))], payment: { paymentId: ID }, buyer: BUYER, clicks: ['pay-submit'] },
     'redirect-pending': { search: q, checkout: [ok(pending())], payment: 'redirect', buyer: BUYER, clicks: ['pay-submit'] },
-    'return-success': { search: `${q}&paymentId=${ID}&transactionType=PAYMENT&txId=tx`, complete: [ok(final('paid'))] },
+    'return-success': { search: `${q}&paymentId=${ID}&transactionType=PAYMENT&txId=tx`, complete: [ok(final('fulfilled'))] },
     'return-fail': { search: `${q}&paymentId=${ID}&code=FAILURE_TYPE_PG&message=%EC%B7%A8%EC%86%8C&pgCode=PG-77&pgMessage=%EA%B1%B0%EC%A0%88`, checkout: [ok(pending())], complete: [err(409, 'PAYMENT_FAILED')] },
     'return-fail-but-paid': { search: `${q}&paymentId=${ID}&code=FAILURE_TYPE_PG`, complete: [ok(final('paid'))] },
     'return-mismatch': { search: `${q}&paymentId=twigly-00000000000000000000000000000000` },

@@ -19,10 +19,11 @@ DONE = "결제가 완료됐어요"
 KEY = "twigly.pay.buyer.v1"
 SAVED = {"name": "김저장", "phone": "01098765432", "email": "saved@example.com"}
 EMPTY = {"name": "", "phone": "", "email": "", "remember": False}
-# Pre-payment wording approved by the user on 2026-12-14 (ticket model, 7-day refund for unused tickets).
-TERMS = ("뽑기권 1장(뽑기 1회) 1,900원입니다. 결제가 완료되면 뽑기권 1장이 즉시 지급됩니다. "
-         "사용하지 않은 뽑기권은 지급일 다음 날부터 7일 이내에 전액 환불을 요청할 수 있으며, 뽑기권으로 뽑기를 진행하면 디지털 콘텐츠 사용이 시작된 것으로 보아 청약철회(환불)가 제한됩니다. "
-         "결제 후 주문 유효시간(15분)이 지나 뽑기권이 지급되지 않은 경우에는 결제 금액 전액이 자동으로 환불됩니다. 위 내용을 확인했으며 결제에 동의합니다.")
+# Pre-payment wording: one draw runs right after payment, no ticket (user decision 2026-12-17, same rules as macOS).
+TERMS = ("동물 위젯 뽑기 1회 1,900원입니다. 결제가 완료되면 즉시 뽑기 1회가 진행되며, "
+         "디지털 콘텐츠 제공이 시작된 것으로 보아 이후 단순 변심 및 뽑기 결과에 따른 청약철회(환불)가 제한될 수 있습니다. "
+         "결제 후 동물 위젯이 지급되지 않았거나 중복 결제·결제 오류가 있는 경우에는 환불을 요청할 수 있으며, 지급할 수 없는 결제는 결제 금액 전액이 자동으로 환불됩니다. 위 내용을 확인했으며 결제에 동의합니다.")
+ORDER_NAME = "동물 위젯 뽑기 1회"  # PortOne order name sent by the server (was "동물 위젯 뽑기권 1장")
 NONE = {"all": False, "items": [False, False, False], "submitDisabled": True}
 ALL = {"all": True, "items": [True, True, True], "submitDisabled": False}
 TOTAL = 26  # characters in the catalog (pricing page "총 26종")
@@ -125,12 +126,12 @@ CHECKS = {
     "legacy-id": [notice("done", DONE), lambda r: r["calls"][0]["path"] == f"checkout?payment_id={LEGACY_ID}",
                   lambda r: len(r["payments"]) == 1 and r["payments"][0]["paymentId"] == LEGACY_ID,
                   lambda r: [json.loads(c["body"]) for c in calls("complete")(r)] == [{"payment_id": LEGACY_ID}]],
-    "pending": [only("pay-checkout"), lambda r: r["amount"] == "1,900원", lambda r: r["orderName"] == "동물 위젯 뽑기권 1장",
+    "pending": [only("pay-checkout"), lambda r: r["amount"] == "1,900원", lambda r: r["orderName"] == ORDER_NAME,
                 lambda r: r["remaining"] == "15:00 남음" and r["remainingLabel"] == "결제 가능 남은 시간",
                 lambda r: r["remainingRole"] == "timer" and r["remainingLive"] == "off" and r["activeTimers"] == 1,
-                lambda r: r["title"] == "동물 위젯 뽑기권 구매" and r["titleAlign"] in ("left", "start") and not r["subtitle"],
-                lambda r: "결제 완료 즉시 뽑기권 1장 지급" in r["summary"] and "뽑기 1회 진행" not in r["summary"],
-                lambda r: "뽑기권 1장이 계정에 즉시 지급" in r["footerDelivery"] and "캐릭터 1종" not in r["footerDelivery"], lambda r: r["buttonsDisabled"] == [True], lambda r: r["submitLabel"] == "1,900원 결제하기",
+                lambda r: r["title"] == "동물 위젯 뽑기 구매" and r["titleAlign"] in ("left", "start") and not r["subtitle"],
+                lambda r: "결제 완료 즉시 뽑기 1회 진행" in r["summary"] and "뽑기권" not in r["summary"],
+                lambda r: "즉시 뽑기 1회가 진행" in r["footerDelivery"] and "뽑기권" not in r["footerDelivery"] and "캐릭터 1종" not in r["footerDelivery"], lambda r: r["buttonsDisabled"] == [True], lambda r: r["submitLabel"] == "1,900원 결제하기",
                 lambda r: r["calls"][0]["method"] == "GET" and r["calls"][0]["headers"] is None and r["calls"][0]["credentials"] == "omit",
                 lambda r: r["calls"][0]["path"] == f"checkout?payment_id={ID}", lambda r: r["focused"] == "pay-checkout-heading",
                 lambda r: r["restored"] == EMPTY and not r["stored"] and not writes(r),
@@ -139,21 +140,24 @@ CHECKS = {
                 lambda r: r["termsVisible"] and r["termsText"] == TERMS,
                 lambda r: r["links"] == ["../policies.html#refund", "../policies.html#terms", "../policies.html#privacy", "../policies.html#portone-processing"],
                 lambda r: r["radios"] == 0, odds_ok],
+    # paid: earlier ticket-model orders (or an older server) keep the ticket wording.
     "paid": [notice("done", DONE), lambda r: "뽑기권 1장이 지급됐어요" in r["noticeText"] and "원할 때 사용할 수 있어요" in r["noticeText"],
              lambda r: "뽑기가 시작돼요" not in r["noticeText"], lambda r: not r["retryVisible"], lambda r: r["activeTimers"] == 0],
-    "fulfilled": [notice("done", DONE)],
+    # fulfilled: current model, one draw already ran on the server.
+    "fulfilled": [notice("done", DONE), lambda r: "결제가 확인되어 뽑기 1회가 진행됐어요" in r["noticeText"] and "결과를 확인해 주세요" in r["noticeText"],
+                  lambda r: "뽑기권" not in r["noticeText"], lambda r: not r["retryVisible"], lambda r: r["activeTimers"] == 0],
     "expired": [notice("expired"), lambda r: "앱에서 다시 시도" in r["noticeText"]],
     "expired-clock": [notice("expired"), lambda r: r["activeTimers"] == 0],
-    "refund-required": [notice("refund_required"), lambda r: "전액 자동 환불" in r["noticeText"] and "뽑기권을 지급할 수 없어" in r["noticeText"] and "유효 시각" not in r["noticeText"]],
+    "refund-required": [notice("refund_required"), lambda r: "전액 자동 환불" in r["noticeText"] and "동물 위젯을 지급할 수 없는" in r["noticeText"] and "뽑기권" not in r["noticeText"] and "유효 시각" not in r["noticeText"]],
     "refunded": [notice("refunded"), lambda r: "환불" in r["noticeText"]],
     "not-found": [notice("not_found"), api_failure("ORDER_NOT_FOUND", 404)],
     "unavailable": [notice("unavailable"), lambda r: r["retryVisible"]],
     "checkout-transient": [only("pay-checkout"), lambda r: len(r["calls"]) == 3 and r["sleeps"] == 2],
     "checkout-bad-body": [notice("error")],
-    "card-success": [notice("done", DONE), no_console, lambda r: r["disabledAfterConsent"] == [False], lambda r: len(r["payments"]) == 1, lambda r: len(calls("complete")(r)) == 1,
+    "card-success": [notice("done", DONE), no_console, lambda r: "뽑기 1회가 진행됐어요" in r["noticeText"], lambda r: r["disabledAfterConsent"] == [False], lambda r: len(r["payments"]) == 1, lambda r: len(calls("complete")(r)) == 1,
                      complete_bodies_only_payment_id,
                      lambda r: {k: r["payments"][0][k] for k in ("storeId", "channelKey", "paymentId", "orderName", "totalAmount", "currency", "payMethod")}
-                     == {"storeId": "store-test-fake", "channelKey": "channel-key-test-fake", "paymentId": ID, "orderName": "동물 위젯 뽑기권 1장",
+                     == {"storeId": "store-test-fake", "channelKey": "channel-key-test-fake", "paymentId": ID, "orderName": ORDER_NAME,
                          "totalAmount": 1900, "currency": "KRW", "payMethod": "CARD"},
                      lambda r: r["payments"][0]["customer"] == {"fullName": "김테스트", "phoneNumber": "01012345678", "email": "buyer@example.com"},
                      lambda r: r["payments"][0]["redirectUrl"] == f"https://twigly-official.github.io/Twigly/pay/?payment_id={ID}",
@@ -196,7 +200,7 @@ CHECKS = {
     "complete-mismatch": [notice("mismatch"), lambda r: len(calls("complete")(r)) == 1, lambda r: not r["retryVisible"]],
     "complete-refund": [notice("refund_required")],
     "redirect-pending": [only("pay-loading"), lambda r: "이동" in r["loadingText"], lambda r: not calls("complete")(r)],
-    "return-success": [notice("done", DONE), lambda r: r["replaced"] == [f"?payment_id={ID}"], lambda r: [c["path"] for c in r["calls"]] == ["complete"],
+    "return-success": [notice("done", DONE), lambda r: "뽑기 1회가 진행됐어요" in r["noticeText"], lambda r: r["replaced"] == [f"?payment_id={ID}"], lambda r: [c["path"] for c in r["calls"]] == ["complete"],
                        complete_bodies_only_payment_id],
     "return-fail": [only("pay-checkout"), lambda r: [c["path"] for c in r["calls"]] == ["complete", f"checkout?payment_id={ID}"], lambda r: "다시 시도" in r["error"], lambda r: "취소" in r["error"],
                     lambda r: r["replaced"] == [f"?payment_id={ID}"],

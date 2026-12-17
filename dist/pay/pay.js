@@ -149,12 +149,16 @@
 
     // ---- Server state -> screen ----
     function showFinalStatus(status) {
-      if (status === 'paid' || status === 'fulfilled')
+      // fulfilled: the server ran one draw right after confirming the payment (current model).
+      if (status === 'fulfilled')
+        return notice('결제가 완료됐어요', '결제가 확인되어 뽑기 1회가 진행됐어요. Twigly 앱에서 뽑기 결과를 확인해 주세요. 이 창은 닫아도 괜찮아요.', { state: 'done' }), true;
+      // paid: orders from the earlier ticket model (or an older server) that issued one draw ticket.
+      if (status === 'paid')
         return notice('결제가 완료됐어요', '뽑기권 1장이 지급됐어요. Twigly 앱에서 원할 때 사용할 수 있어요. 이 창은 닫아도 괜찮아요.', { state: 'done' }), true;
       if (status === 'expired')
         return notice('주문 시간이 지났어요', '이 주문은 결제할 수 없어요. Twigly 앱에서 다시 시도해 주세요.', { state: 'expired' }), true;
       if (status === 'refund_required')
-        return notice('자동으로 전액 환불될 예정이에요', '뽑기권을 지급할 수 없어 결제 금액이 전액 자동 환불돼요. 탈퇴로 계정 연결이 끊긴 주문이나 보유할 수 있는 뽑기권 수를 넘은 주문이 해당돼요. 환불 금액이 결제 수단에 반영되기까지 카드사·결제사에 따라 며칠이 걸릴 수 있어요.', { state: 'refund_required', help: true }), true;
+        return notice('자동으로 전액 환불될 예정이에요', '동물 위젯을 지급할 수 없는 결제라 결제 금액이 전액 자동 환불돼요. 26종을 모두 보유해 더 받을 수 있는 동물 위젯이 없거나 탈퇴로 계정 연결이 끊긴 경우 등이 해당돼요. 환불 금액이 결제 수단에 반영되기까지 카드사·결제사에 따라 며칠이 걸릴 수 있어요.', { state: 'refund_required', help: true }), true;
       if (status === 'refunded')
         return notice('환불이 완료된 주문이에요', '이 주문의 결제는 전액 환불 처리됐어요. 환불 금액이 결제 수단에 반영되기까지 카드사·결제사에 따라 며칠이 걸릴 수 있어요.', { state: 'refunded', help: true }), true;
       return false;
