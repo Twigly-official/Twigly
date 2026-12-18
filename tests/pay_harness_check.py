@@ -132,7 +132,7 @@ CHECKS = {
                   lambda r: len(r["payments"]) == 1 and r["payments"][0]["paymentId"] == LEGACY_ID,
                   lambda r: [json.loads(c["body"]) for c in calls("complete")(r)] == [{"payment_id": LEGACY_ID}]],
     "pending": [only("pay-checkout"), lambda r: r["amount"] == "1,900원", lambda r: r["orderName"] == ORDER_NAME,
-                lambda r: r["remaining"] == "15:00 남음" and r["remainingLabel"] == "결제 가능 남은 시간",
+                lambda r: r["remaining"] == "15:00 남음" and r["remainingLabel"] == "남은 결제 가능 시간",
                 lambda r: r["remainingRole"] == "timer" and r["remainingLive"] == "off" and r["activeTimers"] == 1,
                 lambda r: r["title"] == "동물 위젯 뽑기 구매" and r["titleAlign"] in ("left", "start") and not r["subtitle"],
                 lambda r: "결제 완료 즉시 뽑기 1회 진행" in r["summary"] and "뽑기권" not in r["summary"],
