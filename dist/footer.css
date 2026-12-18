@@ -1,4 +1,9 @@
 .site-footer{border-top:1px solid var(--line);background:var(--canvas,#f7f7f7);color:var(--ink)}
+/* Sticky footer: when the page content is shorter than the viewport, main grows so the footer sits at the bottom edge.
+   Long pages are unchanged (footer stays at the end of the document; no position:fixed). */
+body{display:flex;flex-direction:column;min-height:100vh;min-height:100dvh}
+body>main{flex:1 0 auto;width:100%}
+body>.site-footer{flex-shrink:0}
 .footer-service-terms{display:grid;gap:18px;margin:0;padding:34px 0;border-bottom:1px solid var(--line)}
 .footer-service-terms>div{display:grid;grid-template-columns:110px minmax(0,1fr);gap:24px}
 .footer-service-terms dt{font-size:11px;font-weight:650;line-height:1.8}

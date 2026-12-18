@@ -2,7 +2,7 @@
 .pay-body .nav-wrap{justify-content:space-between}
 .pay-home-link{font-size:14px;font-weight:500;color:#59665f;padding:12px 4px}
 .pay-home-link:hover{color:var(--green-accessible)}
-.pay-main{background:var(--canvas);border-bottom:1px solid var(--line);padding:48px 0 72px}
+.pay-main{background:var(--canvas);padding:48px 0 72px}
 .pay-wrap{width:min(560px,calc(100% - 40px));margin-inline:auto}
 .pay-title{margin:0 0 24px;font-size:30px;font-weight:750;text-align:left}
 .pay-card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:32px;box-shadow:0 8px 28px rgba(26,41,33,.05)}
