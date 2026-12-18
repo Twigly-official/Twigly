@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>pay harness (local only)</title>
-<base href="../dist/pay/"><link rel="stylesheet" href="../landing.css"><link rel="stylesheet" href="../footer.css"><link rel="stylesheet" href="pay.css"></head>
+<base href="../dist/pay/"><!-- Stylesheets are copied from dist/pay/index.html at run time (same ?v= cache busters), so the harness never shows stale cached CSS. --></head>
 <body class="pay-body">
 <!-- Local verification only. Serves dist/pay/index.html markup with fake fetch and a fake PortOne SDK.
      Run: python -m http.server from the repo root, then open tests/pay-harness.html?s=<scenario>. No real payment or network call.
@@ -156,6 +156,9 @@
 
   const html = await (await fetch('index.html', { cache: 'no-store' })).text();
   const doc = new DOMParser().parseFromString(html, 'text/html');
+  await Promise.all([...doc.querySelectorAll('link[rel="stylesheet"]')].map(src => new Promise((resolve, reject) => {
+    const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = src.getAttribute('href'); l.onload = resolve; l.onerror = reject; document.head.append(l);
+  })));
   document.getElementById('harness-root').before(document.importNode(doc.querySelector('header'), true), document.importNode(doc.querySelector('main'), true), document.importNode(doc.querySelector('footer'), true));
   await new Promise((resolve, reject) => { const s = document.createElement('script'); s.src = '../footer.js'; s.onload = resolve; s.onerror = reject; document.body.append(s); });
   await new Promise((resolve, reject) => { const s = document.createElement('script'); s.src = 'pay.js'; s.dataset.manual = 'true'; s.onload = resolve; s.onerror = reject; document.body.append(s); });
