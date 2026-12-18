@@ -21,9 +21,10 @@ KEY = "twigly.pay.buyer.v1"
 SAVED = {"name": "김저장", "phone": "01098765432", "email": "saved@example.com"}
 EMPTY = {"name": "", "phone": "", "email": "", "remember": False}
 # Pre-payment wording: one draw runs right after payment, no ticket (user decision 2026-12-17, same rules as macOS).
+# Examples of payments that cannot be delivered added to the refund sentence (user decision 2026-12-18).
 TERMS = ("동물 위젯 뽑기 1회 1,900원입니다. 결제가 완료되면 즉시 뽑기 1회가 진행되며, "
          "디지털 콘텐츠 제공이 시작된 것으로 보아 이후 단순 변심 및 뽑기 결과에 따른 청약철회(환불)가 제한될 수 있습니다. "
-         "결제 후 동물 위젯이 지급되지 않았거나 중복 결제·결제 오류가 있는 경우에는 환불을 요청할 수 있으며, 지급할 수 없는 결제는 결제 금액 전액이 자동으로 환불됩니다. 위 내용을 확인했으며 결제에 동의합니다.")
+         "결제 후 동물 위젯이 지급되지 않았거나 중복 결제·결제 오류가 있는 경우에는 환불을 요청할 수 있으며, 지급할 수 없는 결제(결제 전 탈퇴, 모든 위젯 보유 등)는 결제 금액 전액이 자동으로 환불됩니다. 위 내용을 확인했으며 결제에 동의합니다.")
 ORDER_NAME = "동물 위젯 뽑기 1회"  # PortOne order name sent by the server (was "동물 위젯 뽑기권 1장")
 NONE = {"all": False, "items": [False, False, False], "submitDisabled": True}
 ALL = {"all": True, "items": [True, True, True], "submitDisabled": False}
