@@ -16,6 +16,7 @@ LEGACY_ID = f"twigly-{ORDER_ID}"  # older form, still accepted by the page and t
 OID_MAX = 40
 assert len(ID) == 39 <= OID_MAX and ID == "twigly-" + ORDER_ID.replace("-", "")
 DONE = "결제가 완료됐어요"
+IN_PROGRESS = "결제가 진행 중이에요"  # checkout 409 PAYMENT_IN_PROGRESS notice title
 KEY = "twigly.pay.buyer.v1"
 SAVED = {"name": "김저장", "phone": "01098765432", "email": "saved@example.com"}
 EMPTY = {"name": "", "phone": "", "email": "", "remember": False}
@@ -72,6 +73,10 @@ def notice(state, title=None):
 
 def calls(path_prefix):
     return lambda r: [c for c in r["calls"] if c["path"].startswith(path_prefix)]
+
+
+def checkout_calls(r):
+    return len(calls("checkout")(r))
 
 
 # Developer-console diagnostics (env.console recorded by the harness). Never buyer data, storeId or channelKey.
@@ -154,7 +159,7 @@ CHECKS = {
     "unavailable": [notice("unavailable"), lambda r: r["retryVisible"]],
     "checkout-transient": [only("pay-checkout"), lambda r: len(r["calls"]) == 3 and r["sleeps"] == 2],
     "checkout-bad-body": [notice("error")],
-    "card-success": [notice("done", DONE), no_console, lambda r: "뽑기 1회가 진행됐어요" in r["noticeText"], lambda r: r["disabledAfterConsent"] == [False], lambda r: len(r["payments"]) == 1, lambda r: len(calls("complete")(r)) == 1,
+    "card-success": [notice("done", DONE), no_console, lambda r: checkout_calls(r) == 2, lambda r: "뽑기 1회가 진행됐어요" in r["noticeText"], lambda r: r["disabledAfterConsent"] == [False], lambda r: len(r["payments"]) == 1, lambda r: len(calls("complete")(r)) == 1,
                      complete_bodies_only_payment_id,
                      lambda r: {k: r["payments"][0][k] for k in ("storeId", "channelKey", "paymentId", "orderName", "totalAmount", "currency", "payMethod")}
                      == {"storeId": "store-test-fake", "channelKey": "channel-key-test-fake", "paymentId": ID, "orderName": ORDER_NAME,
@@ -167,6 +172,7 @@ CHECKS = {
                      # Countdown stops while the payment window is open and stays stopped after completion.
                      lambda r: r["timersDuringPayment"] == 0 and r["activeTimers"] == 0],
     "window-cancel": [only("pay-checkout"), lambda r: len(r["payments"]) == 1 and r["payments"][0]["payMethod"] == "CARD",
+                    lambda r: [c["path"] for c in r["calls"]] == [f"checkout?payment_id={ID}", f"checkout?payment_id={ID}", "complete", f"checkout?payment_id={ID}"],
                     lambda r: len(calls("complete")(r)) == 1, complete_bodies_only_payment_id, lambda r: "다시 시도" in r["error"],
                     lambda r: r["buttonsDisabled"] == [False],
                     lambda r: "사용자가" not in r["error"],
@@ -213,6 +219,7 @@ CHECKS = {
                  lambda r: [(e["level"], e["args"][1]["name"], e["args"][1]["message"]) for e in console_entries("PortOne SDK load failed")(r)] == [("error", "Error", "SDK")],
                  lambda r: not r["payments"], console_private_free],
     "window-throw": [only("pay-checkout"), lambda r: r["error"] == "결제창을 열지 못했어요. 잠시 후 다시 시도해 주세요.", lambda r: r["buttonsDisabled"] == [False],
+                     lambda r: checkout_calls(r) == 3 and r["activeTimers"] == 1,
                      lambda r: len(r["payments"]) == 1,
                      lambda r: [(e["level"], e["args"][1]["name"], e["args"][1]["message"]) for e in console_entries("PortOne requestPayment threw")(r)]
                      == [("error", "TypeError", "fake requestPayment error")],
@@ -242,6 +249,26 @@ CHECKS = {
     "consent-item-uncheck": [only("pay-checkout"), lambda r: r["consentSteps"] == [NONE, ALL, {"all": False, "items": [True, True, False], "submitDisabled": True}],
                              lambda r: not r["payments"], lambda r: "필수 항목" in r["error"]],
     "remember-storage-blocked": [notice("done", DONE), lambda r: len(r["payments"]) == 1, lambda r: "access:throw" in r["storageOps"]],
+    # Retry guard: re-read after a failed window, re-check before opening the window, PAYMENT_IN_PROGRESS notice.
+    "window-fail-then-expired": [notice("expired"), lambda r: len(r["payments"]) == 1, lambda r: checkout_calls(r) == 3,
+                                 lambda r: len(calls("complete")(r)) == 1, lambda r: r["activeTimers"] == 0],
+    "window-fail-then-in-progress": [notice("in_progress", IN_PROGRESS), lambda r: len(r["payments"]) == 1, lambda r: checkout_calls(r) == 3,
+                                     lambda r: r["retryVisible"] and r["retryLabel"] == "다시 확인", lambda r: r["activeTimers"] == 0],
+    "prepay-fulfilled": [notice("done", DONE), lambda r: "뽑기 1회가 진행됐어요" in r["noticeText"], lambda r: not r["payments"],
+                         lambda r: checkout_calls(r) == 2, lambda r: not calls("complete")(r), lambda r: r["activeTimers"] == 0],
+    "prepay-paid": [notice("done", DONE), lambda r: "뽑기권 1장이 지급됐어요" in r["noticeText"], lambda r: not r["payments"], lambda r: checkout_calls(r) == 2],
+    "prepay-expired": [notice("expired"), lambda r: not r["payments"], lambda r: checkout_calls(r) == 2, lambda r: r["activeTimers"] == 0],
+    "prepay-expired-clock": [notice("expired"), lambda r: not r["payments"], lambda r: checkout_calls(r) == 2],
+    "prepay-in-progress": [notice("in_progress", IN_PROGRESS), lambda r: not r["payments"], lambda r: checkout_calls(r) == 2,
+                           lambda r: "진행 중인 결제" in r["noticeText"] and "앱에서 결과를 확인" in r["noticeText"],
+                           lambda r: r["retryVisible"] and r["retryLabel"] == "다시 확인", api_failure("PAYMENT_IN_PROGRESS", 409), lambda r: r["activeTimers"] == 0],
+    # Transient lookup failures are retried (3 sleeps) before the error notice; the window never opens.
+    "prepay-network": [notice("error"), lambda r: not r["payments"], lambda r: checkout_calls(r) == 5 and r["sleeps"] == 3],
+    "prepay-amount-changed": [only("pay-checkout"), lambda r: not r["payments"], lambda r: r["amount"] == "2,900원" and r["submitLabel"] == "2,900원 결제하기",
+                              lambda r: checkout_calls(r) == 3],
+    "in-progress": [notice("in_progress", IN_PROGRESS), lambda r: r["retryVisible"] and r["retryLabel"] == "다시 확인", api_failure("PAYMENT_IN_PROGRESS", 409)],
+    "in-progress-retry": [only("pay-checkout"), lambda r: checkout_calls(r) == 2, lambda r: r["activeTimers"] == 1],
+    "other-409": [notice("error", "결제 정보를 불러오지 못했어요"), lambda r: r["retryVisible"] and r["retryLabel"] == "다시 시도", api_failure("ORDER_NOT_PAYABLE", 409)],
 }
 
 

@@ -173,16 +173,21 @@
       return currency === 'KRW' ? `${amount.toLocaleString('ko-KR')}원` : `${amount.toLocaleString('ko-KR')} ${currency}`;
     }
 
+    const readCheckout = () => withRetry(() => call(`checkout?payment_id=${encodeURIComponent(paymentId)}`, { method: 'GET' }), error => TRANSIENT.has(error.code));
+    // True only for a payable order (prepared pending, valid, not expired); otherwise shows the matching screen.
+    function payable(value) {
+      if (showFinalStatus(value.status)) return false;
+      if (!validCheckout(value)) return notice('결제 정보를 확인하지 못했어요', '잠시 후 다시 시도해 주세요. 문제가 계속되면 Twigly 앱에서 다시 시도해 주세요.', { retry: () => loadCheckout(), help: true, state: 'error' }), false;
+      if (Date.parse(value.expires_at) <= env.now()) return showFinalStatus('expired'), false;
+      return true;
+    }
+
     async function loadCheckout(failureText = '') {
       clearExpiryTimer(); order = null;
       loading('결제 정보를 불러오고 있어요.');
       let value;
-      try {
-        value = await withRetry(() => call(`checkout?payment_id=${encodeURIComponent(paymentId)}`, { method: 'GET' }), error => TRANSIENT.has(error.code));
-      } catch (error) { return checkoutError(error); }
-      if (showFinalStatus(value.status)) return;
-      if (!validCheckout(value)) return notice('결제 정보를 확인하지 못했어요', '잠시 후 다시 시도해 주세요. 문제가 계속되면 Twigly 앱에서 다시 시도해 주세요.', { retry: () => loadCheckout(), help: true, state: 'error' });
-      if (Date.parse(value.expires_at) <= env.now()) return showFinalStatus('expired');
+      try { value = await readCheckout(); } catch (error) { return checkoutError(error); }
+      if (!payable(value)) return;
       order = value;
       ui.orderName.textContent = value.order_name;
       ui.amount.textContent = formatAmount(value.amount, value.currency);
@@ -199,6 +204,8 @@
       if (code === 'ORDER_NOT_FOUND') return notice('주문을 찾을 수 없어요', 'Twigly 앱에서 뽑기를 다시 시작해 주세요.', { state: 'not_found' });
       if (code === 'INVALID_ARGUMENT') return invalidLink();
       if (code === 'PAYMENT_UNAVAILABLE') return notice('지금은 결제할 수 없어요', '결제 서비스를 준비하고 있어요. 잠시 후 다시 시도해 주세요.', { retry: () => loadCheckout(), state: 'unavailable' });
+      // 409: this order is not prepared yet, or another purchase of the account is in progress. Never offer to pay here.
+      if (code === 'PAYMENT_IN_PROGRESS') return notice('결제가 진행 중이에요', '이미 진행 중인 결제가 있어 지금은 결제할 수 없어요. 잠시 후 Twigly 앱에서 결과를 확인해 주세요.', { retry: () => loadCheckout(), retryLabel: '다시 확인', state: 'in_progress' });
       return notice('결제 정보를 불러오지 못했어요', '네트워크 연결을 확인한 뒤 다시 시도해 주세요.', { retry: () => loadCheckout(), state: 'error' });
     }
     function invalidLink() {
@@ -267,6 +274,13 @@
       if (Date.parse(order.expires_at) <= env.now()) return loadCheckout();
       setBusy(true);
       announce('결제창을 여는 중이에요.');
+      // Re-read the order right before opening the window: it may have been paid, expired or started
+      // elsewhere (another tab, or a new order from the app) since this form was shown.
+      let fresh;
+      try { fresh = await readCheckout(); } catch (error) { order = null; return checkoutError(error); }
+      if (!payable(fresh)) { order = null; return; }
+      if (fresh.amount !== order.amount || fresh.currency !== order.currency) return loadCheckout();
+      order = fresh;
       let portOne;
       try { portOne = await loadSDK(); }
       catch (error) { logException('PortOne SDK load failed', error); setBusy(false); formError('결제창을 불러오지 못했어요. 네트워크 연결을 확인하고 다시 시도해 주세요.'); return; }
@@ -278,16 +292,16 @@
       };
       let response;
       try { response = await portOne.requestPayment(request); }
-      catch (error) { logException('PortOne requestPayment threw', error); setBusy(false); formError('결제창을 열지 못했어요. 잠시 후 다시 시도해 주세요.'); return; }
+      // After the window fails, cancels or throws, the form is rebuilt only from the server's answer
+      // (the order may now be expired or settled), never left as it was.
+      catch (error) { logException('PortOne requestPayment threw', error); return loadCheckout('결제창을 열지 못했어요. 잠시 후 다시 시도해 주세요.'); }
       if (response == null) { loading('결제창으로 이동하고 있어요.'); return; } // redirect flow
       if (response.code !== undefined && response.code !== null) {
         logPortOneFailure({ ...response, paymentId: response.paymentId ?? order.payment_id }, 'window');
         // Contract §5.3: call `complete` whatever the window reported. A failure report is usually
         // final, but if the server finds the payment PAID we show that instead of asking to pay again.
         if (await settledDespiteFailure()) return;
-        setBusy(false);
-        formError(FAILURE_TEXT);
-        return;
+        return loadCheckout(FAILURE_TEXT);
       }
       clearExpiryTimer();
       return confirm(true);

@@ -92,7 +92,23 @@
     'consent-all-toggle': { search: q, checkout: [ok(pending())], buyer: { ...BUYER, consent: false }, consentSteps: ['pay-consent-all', 'pay-consent-all'] },
     'consent-all-then-pay': { search: q, checkout: [ok(pending())], complete: [ok(final('paid'))], payment: PAID, buyer: { ...BUYER, consent: false }, consentSteps: ['pay-consent-all'], clicks: ['pay-submit'] },
     'consent-item-uncheck': { search: q, checkout: [ok(pending())], buyer: { ...BUYER, consent: false }, consentSteps: ['pay-consent-all', 'pay-consent-privacy'], forceEnable: true, clicks: ['pay-submit'] },
-    'remember-storage-blocked': { search: q, checkout: [ok(pending())], complete: [ok(final('paid'))], payment: PAID, storage: 'blocked', buyer: { ...BUYER, remember: true }, clicks: ['pay-submit'] }
+    'remember-storage-blocked': { search: q, checkout: [ok(pending())], complete: [ok(final('paid'))], payment: PAID, storage: 'blocked', buyer: { ...BUYER, remember: true }, clicks: ['pay-submit'] },
+    // Retry guard (TW-WEB-PAY-RETRY-GUARD-20261218). Checkout queue order: page load, re-check right before the window, re-read after a failed window.
+    // Window failed and the server now reports the order expired (e.g. card declined, or the app started a new order): no form is left to pay again.
+    'window-fail-then-expired': { search: q, checkout: [ok(pending()), ok(pending()), ok(final('expired'))], complete: [err(409, 'PAYMENT_FAILED')], payment: { code: 'FAILURE_TYPE_PG', paymentId: ID }, buyer: BUYER, clicks: ['pay-submit'] },
+    'window-fail-then-in-progress': { search: q, checkout: [ok(pending()), ok(pending()), err(409, 'PAYMENT_IN_PROGRESS')], complete: [err(409, 'PAYMENT_NOT_COMPLETED')], payment: { code: 'FAILURE_TYPE_PG', paymentId: ID }, buyer: BUYER, clicks: ['pay-submit'] },
+    // The order changed after the form was shown (another tab paid it, it expired, or another purchase started): the window never opens.
+    'prepay-fulfilled': { search: q, checkout: [ok(pending()), ok(final('fulfilled'))], payment: PAID, buyer: BUYER, clicks: ['pay-submit', 'pay-submit'] },
+    'prepay-paid': { search: q, checkout: [ok(pending()), ok(final('paid'))], payment: PAID, buyer: BUYER, clicks: ['pay-submit'] },
+    'prepay-expired': { search: q, checkout: [ok(pending()), ok(final('expired'))], payment: PAID, buyer: BUYER, clicks: ['pay-submit'] },
+    'prepay-expired-clock': { search: q, checkout: [ok(pending()), ok(pending({ expires_at: PAST }))], payment: PAID, buyer: BUYER, clicks: ['pay-submit'] },
+    'prepay-in-progress': { search: q, checkout: [ok(pending()), err(409, 'PAYMENT_IN_PROGRESS')], payment: PAID, buyer: BUYER, clicks: ['pay-submit'] },
+    'prepay-network': { search: q, checkout: [ok(pending()), 'network'], payment: PAID, buyer: BUYER, clicks: ['pay-submit'] },
+    'prepay-amount-changed': { search: q, checkout: [ok(pending()), ok(pending({ amount: 2900 }))], payment: PAID, buyer: BUYER, clicks: ['pay-submit'] },
+    // Lookup 409s on page load: PAYMENT_IN_PROGRESS has its own notice; other 409 codes keep the generic error screen.
+    'in-progress': { search: q, checkout: [err(409, 'PAYMENT_IN_PROGRESS')] },
+    'in-progress-retry': { search: q, checkout: [err(409, 'PAYMENT_IN_PROGRESS'), ok(pending())], clicks: ['pay-retry'] },
+    'other-409': { search: q, checkout: [err(409, 'ORDER_NOT_PAYABLE')] }
   };
   const sc = scenarios[S];
   const log = { scenario: S, calls: [], payments: [], replaced: [], sleeps: 0, console: [] };
