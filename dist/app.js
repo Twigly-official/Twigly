@@ -66,6 +66,24 @@ function loadFeatureImage(id){
   const result=ready.catch(error=>{featureImageCache.delete(id);throw error;});
   featureImageCache.set(id,result);return result;
 }
+// 퇴근·점심시간 화면은 요일별 행이 길어 이전 높이 안에서 세로 스크롤한다. 탭을 바꾸면 항상 맨 위부터 보여준다.
+const featureScreenScroll=$('.feature-screen-scroll');
+const scrollableFeatures=new Set([0]);
+function updateFeatureScrollHint(){
+  const scrollable=featureScreenScroll.classList.contains('is-scrollable');
+  const atEnd=!scrollable||featureScreenScroll.scrollTop+featureScreenScroll.clientHeight>=featureScreenScroll.scrollHeight-2;
+  featureScreenScroll.classList.toggle('at-end',atEnd);
+}
+function setFeatureScroll(id){
+  const scrollable=scrollableFeatures.has(id);
+  featureScreenScroll.classList.toggle('is-scrollable',scrollable);
+  if(scrollable){featureScreenScroll.tabIndex=0;featureScreenScroll.setAttribute('aria-label','퇴근·점심시간 화면, 위아래로 스크롤할 수 있어요');}
+  else{featureScreenScroll.removeAttribute('tabindex');featureScreenScroll.removeAttribute('aria-label');}
+  featureScreenScroll.scrollTop=0;updateFeatureScrollHint();
+}
+featureScreenScroll.addEventListener('scroll',updateFeatureScrollHint,{passive:true});
+featurePreviewImage.addEventListener('load',updateFeatureScrollHint);
+setFeatureScroll(0);
 function cancelFeatureContentAnimation(){if(featureContentAnimation){featureContentAnimation.cancel();featureContentAnimation=null;}}
 function resizeFeaturePreview(previousHeight,withMotion){
   if(featureSizeAnimation){featureSizeAnimation.cancel();featureSizeAnimation=null;}
@@ -104,6 +122,7 @@ async function selectFeature(id,moveFocus=false){
   $('#feature-preview-description').textContent=ability.description;
   featurePreviewImage.width=nextImage.naturalWidth;featurePreviewImage.height=nextImage.naturalHeight;
   featurePreviewImage.src=nextImage.src;featurePreviewImage.alt=`${ability.name} 위젯의 실제 기능 화면`;
+  setFeatureScroll(id);
   featureDisplayed=id;featurePreviewStatus.textContent='';featurePreviewStatus.hidden=true;
   cancelFeatureContentAnimation();resizeFeaturePreview(previousHeight,withMotion);
   featurePreviewPanel.setAttribute('aria-busy','false');
