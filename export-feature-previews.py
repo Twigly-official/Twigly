@@ -19,19 +19,27 @@ exporter = r'''
 import AppKit
 import SwiftUI
 
+enum FeatureSnapshotClock {
+    static let now=ISO8601DateFormatter().date(from:"2026-11-25T10:30:00+09:00")!
+}
+
 @main
 struct FeatureSnapshotExporter {
     @MainActor static func main() throws {
         _ = NSApplication.shared
         NSApp.setActivationPolicy(.prohibited)
-        let now=ISO8601DateFormatter().date(from:"2026-11-25T10:30:00+09:00")!
+        let now=FeatureSnapshotClock.now
         var manifest:[[String:Any]]=[]
         for ability in Ability.allCases {
             try autoreleasepool {
                 let store=AppStore.isolatedPreview(for:ability,now:now)
                 store.clock={now}
                 let petID=WidgetPreviewData.characterID(for:ability)
-                let view=ToolView(petID:petID,ability:ability)
+                // 일정은 실제 데스크톱 말풍선(TreeView)과 같이 패널 테두리·그림자 없이 그린다.
+                let content:AnyView=ability == .schedule
+                    ? AnyView(ScheduleView(petID:petID,showsPanelChrome:false))
+                    : AnyView(ToolView(petID:petID,ability:ability))
+                let view=content
                     .environmentObject(store).environment(\.siteIconLoading,false)
                     .environment(\.colorScheme,.light)
                     .frame(width:290).fixedSize(horizontal:false,vertical:true)
@@ -73,6 +81,11 @@ struct FeatureSnapshotExporter {
     }
 }
 '''.replace('OUTPUT', json.dumps(str(output)))
+def patch(text, old, new):
+    if old not in text:
+        sys.exit(f'Render patch target not found: {old}')
+    return text.replace(old, new, 1)
+
 with tempfile.TemporaryDirectory(prefix='twigly-feature-render-') as scratch:
     scratch=Path(scratch)
     target=scratch/'Sources/DeskForest'
@@ -81,6 +94,21 @@ with tempfile.TemporaryDirectory(prefix='twigly-feature-render-') as scratch:
         text=file.read_text()
         if file.name=='App.swift':
             text=text.replace('@main\nstruct TwiglyApp:', 'struct TwiglyApp:', 1)
+        if file.name=='Theme.swift':
+            # Xcode 앱은 .main 에서 리소스를 찾지만 SwiftPM 렌더 대상은 .module 에 리소스가 있다(공휴일 ics 등).
+            text=patch(text, 'static let characterAssets:Bundle = .main', 'static let characterAssets:Bundle = .module')
+        if file.name=='ToolView.swift':
+            # 휴가 입력 날짜도 미리보기 고정 시각을 기준으로 그린다(렌더한 날짜가 화면에 새지 않도록).
+            text=patch(text, '@State private var eventDate=Date()', '@State private var eventDate=FeatureSnapshotClock.now')
+            text=patch(text, '@State private var vacationEndDate=Date()', '@State private var vacationEndDate=FeatureSnapshotClock.now')
+        if file.name=='WidgetPreview.swift':
+            # 앱에서 새로 등록한 할 일은 모두 등록일이 있다. 등록일이 없던 옛 기록용 "등록일 없음" 묶음 대신 오늘 등록한 목록으로 그린다.
+            text=patch(text,
+                'data.items=[TextItem(title:"보고서 초안 작성",done:true),TextItem(title:"메일 답장하기"),\n                        TextItem(title:"점심 약속 예약"),TextItem(title:"팀 회의 준비")]',
+                'data.items=[TextItem(title:"보고서 초안 작성",done:true,createdAt:day(0,hour:9),completedAt:day(0,hour:10)),TextItem(title:"메일 답장하기",createdAt:day(0,hour:9)),\n                        TextItem(title:"점심 약속 예약",createdAt:day(0,hour:9)),TextItem(title:"팀 회의 준비",createdAt:day(0,hour:9))]')
+        if file.name=='ScheduleView.swift':
+            # 둘러보기 전용 "샘플 · " 접두어를 빼서 실제 데스크톱 말풍선 문구와 같게 렌더링한다.
+            text=patch(text, '(store.isIsolatedPreview ? "샘플 · ":"")+', '')
         (target/file.name).write_text(text)
     shutil.copytree(native/'Sources/DeskForest/Resources', target/'Resources', ignore=shutil.ignore_patterns('AuthConfiguration.plist'))
     (target/'FeatureSnapshotExporter.swift').write_text(exporter)
