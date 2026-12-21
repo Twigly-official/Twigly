@@ -64,9 +64,9 @@ Twigly는 귀여운 동물 친구가 필요한 기능까지 챙겨주는 **데�
 | 운영체제 | 지원 환경 | 다운로드 |
 | --- | --- | --- |
 | Windows | Windows 10 버전 1903 이상 · Windows 11 / x64 | [최신 설치 파일과 릴리즈 정보](https://github.com/Twigly-official/Twigly/releases/latest) |
-| macOS | macOS 26 이상 · Apple Silicon(M1 이후) 기준 안내 | Mac App Store 공개 배포 준비 중 |
+| macOS | macOS 26 이상 · Apple Silicon(M1 이후) | Mac App Store 공개 배포 준비 중 |
 
-macOS의 최종 지원 범위는 정식 배포 때 안내할게요. 설치 관련 도움말은 [홈페이지 FAQ](https://twigly-official.github.io/Twigly/#faq)에서 확인할 수 있어요.
+Windows는 32비트와 ARM 기반 PC, macOS는 Intel Mac을 지원하지 않아요. 설치 관련 도움말은 [홈페이지 FAQ](https://twigly-official.github.io/Twigly/#faq)에서 확인할 수 있어요.
 
 ## 내 기록은 어디에 보관되나요?
 
