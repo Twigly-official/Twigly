@@ -11,13 +11,13 @@
 <script>
 'use strict';
 (async () => {
-  // Current payment_id: twigly- + order UUID without hyphens (39 chars, KG Inicis oid limit 40). LEGACY_ID: older twigly-<uuid>, still accepted.
+  // Current payment_id: twigly- + order UUID without hyphens (39 chars, NHN KCP oid limit 40). LEGACY_ID: older twigly-<uuid>, still accepted.
   const ID = 'twigly-3f2b8c1e8a4d4c2b9f1e0123456789ab';
   const ORDER_ID = '3f2b8c1e-8a4d-4c2b-9f1e-0123456789ab';
   const LEGACY_ID = `twigly-${ORDER_ID}`;
   const NOW = Date.parse('2026-12-08T06:00:00Z');
   const FUTURE = '2026-12-08T06:15:00Z', PAST = '2026-12-08T05:59:00Z';
-  const pending = (over = {}) => ({ order_id: ORDER_ID, payment_id: ID, status: 'pending', amount: 1900, currency: 'KRW', order_name: '동물 위젯 뽑기 1회', store_id: 'store-test-fake', channel_key: 'channel-key-test-fake', expires_at: FUTURE, ...over });
+  const pending = (over = {}) => ({ order_id: ORDER_ID, payment_id: ID, status: 'pending', amount: 1900, currency: 'KRW', character_id: 0, order_name: 'Twigly 동물 위젯 치즈냥', store_id: 'store-test-fake', channel_key: 'channel-key-test-fake', expires_at: FUTURE, ...over });
   const final = status => ({ order_id: ORDER_ID, payment_id: ID, status });
   const err = (status, code) => ({ status, body: { error: { code, request_id: 'r' } } });
   const ok = body => ({ status: 200, body });
@@ -40,7 +40,6 @@
     'invalid-hex-short': { search: `?payment_id=${ID.slice(0, -1)}` },
     'invalid-prefix': { search: `?payment_id=sbx-${ID.slice(7)}` },
     'invalid-mixed-hyphens': { search: `?payment_id=twigly-${ORDER_ID.replace('-', '')}` },
-    // Legacy twigly-<uuid> links (issued before the 40-char fix) still load and pay with the server's payment_id.
     'legacy-id': { search: `?payment_id=${LEGACY_ID}`, checkout: [ok(pending({ payment_id: LEGACY_ID }))], complete: [ok({ order_id: ORDER_ID, payment_id: LEGACY_ID, status: 'paid' })], payment: { paymentId: LEGACY_ID }, buyer: BUYER, clicks: ['pay-submit'] },
     'pending': { search: q, checkout: [ok(pending())] },
     'pending-short': { search: q, checkout: [ok(pending({ expires_at: at(70) }))] },
@@ -59,6 +58,16 @@
     'unavailable': { search: q, checkout: [err(503, 'PAYMENT_UNAVAILABLE')] },
     'checkout-transient': { search: q, checkout: [err(503, 'SERVER_UNAVAILABLE'), 'network', ok(pending())] },
     'checkout-bad-body': { search: q, checkout: [ok(pending({ amount: '1900' }))] },
+    'no-character': { search: q, checkout: [ok(pending({ character_id: undefined }))] },
+    'wrong-name': { search: q, checkout: [ok(pending({ order_name: 'Twigly 동물 위젯 푸들' }))] },
+    'wrong-prefix': { search: q, checkout: [ok(pending({ order_name: '동물 위젯 치즈냥' }))] },
+    'wrong-order': { search: q, checkout: [ok(pending({ order_id: ORDER_ID.slice(1) }))] },
+    'wrong-final-id': { search: q, checkout: [ok({ ...final('fulfilled'), payment_id: LEGACY_ID })] },
+    'wrong-complete-id': { search: q, checkout: [ok(pending())], complete: [ok({ ...final('fulfilled'), order_id: ORDER_ID.slice(1) })], payment: PAID, buyer: BUYER, clicks: ['pay-submit'] },
+    'wrong-sdk-id': { search: q, checkout: [ok(pending())], payment: { paymentId: LEGACY_ID }, buyer: BUYER, clicks: ['pay-submit'] },
+    'legacy-name': { search: q, checkout: [ok(pending({ order_name: '치즈냥 뽑기' }))] },
+    'long-name': { search: q, checkout: [ok(pending({ order_name: '치즈냥'.repeat(12) }))] },
+    'changed-character': { search: q, checkout: [ok(pending()), ok(pending({ character_id: 3, order_name: 'Twigly 동물 위젯 푸들' }))], buyer: BUYER, clicks: ['pay-submit'] },
     'card-success': { search: q, checkout: [ok(pending())], complete: [ok(final('fulfilled'))], payment: { paymentId: ID, transactionType: 'PAYMENT', txId: 'tx' }, buyer: BUYER, clicks: ['pay-submit', 'pay-submit', 'pay-submit'] },
     'window-cancel': { search: q, checkout: [ok(pending())], complete: [err(409, 'PAYMENT_NOT_COMPLETED')], payment: { code: 'FAILURE_TYPE_PG', message: '사용자가 결제를 취소했습니다', paymentId: ID }, buyer: BUYER, clicks: ['pay-submit'] },
     'window-cancel-but-paid': { search: q, checkout: [ok(pending())], complete: [ok(final('paid'))], payment: { code: 'FAILURE_TYPE_TIMEOUT', paymentId: ID }, buyer: BUYER, clicks: ['pay-submit'] },
@@ -235,9 +244,7 @@
     footerToggle: !!document.getElementById('footer-business-toggle'),
     termsText: g('pay-terms').textContent, termsVisible: g('pay-terms').getClientRects().length > 0,
     links: [...document.querySelectorAll('#pay-checkout a.pay-consent-link')].map(a => a.getAttribute('href')),
-    radios: document.querySelectorAll('#pay-checkout input[type=radio]').length, odds: g('pay-odds').textContent,
-    oddsRows: [...document.querySelectorAll('#pay-odds tbody tr')].map(tr => ({ owned: Number(tr.dataset.owned), cells: [...tr.cells].map(td => td.textContent) })),
-    oddsLink: g('pay-odds').querySelector('a')?.getAttribute('href') || ''
+    radios: document.querySelectorAll('#pay-checkout input[type=radio]').length, hasOdds: !!g('pay-odds')
   });
   report(log);
 })().catch(error => report({ scenario: new URLSearchParams(location.search).get('s'), harnessError: String(error && error.stack || error) }));

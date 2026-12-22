@@ -35,13 +35,14 @@ function createFriendCard(character){
   article.innerHTML=`<img src="assets/native-photo-${pad(character.id)}.png?v=brand-colors-20261125" alt="${character.name} — 보유 위젯과 같은 초록색 그라데이션 배경" width="336" height="448" decoding="async"><h3>${character.name}</h3><p>${character.species}</p>`;
   return article;
 }
-const friendsCarousel=$('#friends-carousel');
-for(const [index,group] of [characters.slice(0,13),characters.slice(13,26)].entries()){
-  const viewport=document.createElement('div');viewport.className='friends-viewport';viewport.setAttribute('role','group');viewport.setAttribute('aria-label',index===0?'위쪽 사무실 메이트 13종 · 오른쪽으로 이동':'아래쪽 사무실 메이트 13종 · 왼쪽으로 이동');
-  const track=document.createElement('div');track.className=`friends-track ${index===0?'moves-right':'moves-left'}`;
-  const original=document.createElement('div');original.className='friends-group';original.replaceChildren(...group.map(createFriendCard));
-  const copy=original.cloneNode(true);copy.setAttribute('aria-hidden','true');
-  track.append(original,copy);viewport.append(track);friendsCarousel.append(viewport);
+for(const friendsCarousel of $$('.friends-carousel')){
+  for(const [index,group] of [characters.slice(0,13),characters.slice(13,26)].entries()){
+    const viewport=document.createElement('div');viewport.className='friends-viewport';viewport.setAttribute('role','group');viewport.setAttribute('aria-label',index===0?'위쪽 사무실 메이트 13종 · 오른쪽으로 이동':'아래쪽 사무실 메이트 13종 · 왼쪽으로 이동');
+    const track=document.createElement('div');track.className=`friends-track ${index===0?'moves-right':'moves-left'}`;
+    const original=document.createElement('div');original.className='friends-group';original.replaceChildren(...group.map(createFriendCard));
+    const copy=original.cloneNode(true);copy.setAttribute('aria-hidden','true');
+    track.append(original,copy);viewport.append(track);friendsCarousel.append(viewport);
+  }
 }
 const featureTabs=$('#feature-tabs');
 featureTabs.innerHTML=[0,5].map(start=>`<div class="feature-tab-row" role="presentation">${abilities.slice(start,start+5).map((ability,index)=>{
@@ -170,22 +171,7 @@ for(const {side,items} of placements){
 }
 document.addEventListener('keydown',event=>{if(event.key==='Escape')closeMenu();});
 
-// Native presentation video: only visible previews play; no draw or account API.
 const howReducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-const gachaPreview=$('.gacha-preview');
-const gachaVideo=$('#gacha-preview-video');
-const gachaMotion=window.matchMedia('(prefers-reduced-motion: reduce)');
-let gachaVisible=false;
-function syncGachaPlayback(){
-  if(gachaVisible&&!document.hidden&&!gachaMotion.matches){
-    gachaVideo.play().catch(()=>{});
-  }else{
-    gachaVideo.pause();
-    if((!gachaVisible||gachaMotion.matches)&&gachaVideo.readyState>0)gachaVideo.currentTime=0;
-  }
-}
-gachaMotion.addEventListener('change',syncGachaPlayback);
-document.addEventListener('visibilitychange',syncGachaPlayback);
 
 const howAssignment=$('.assignment-preview');
 const howAbilityOrder=[0,8,3,2,4,6,5,9,7,1];
@@ -238,11 +224,10 @@ if('IntersectionObserver' in window){
     });
   },{threshold:[0,.15]});
   if(!howReducedMotion)howRevealGroups.forEach((elements,trigger)=>{elements.forEach(element=>element.classList.add('how-reveal-pending'));revealObserver.observe(trigger);});
-  const gachaObserver=new IntersectionObserver(entries=>{gachaVisible=entries[0].isIntersecting&&entries[0].intersectionRatio>=.15;syncGachaPlayback();},{threshold:[0,.15]});gachaObserver.observe(gachaPreview.closest('.how-row'));
   const assignmentObserver=new IntersectionObserver(entries=>{howAssignmentVisible=entries[0].isIntersecting;if(howAssignmentVisible)startHowHighlight();else stopHowHighlight();},{threshold:.3});assignmentObserver.observe(howAssignment);
   const placementObserver=new IntersectionObserver(entries=>{if(entries.some(entry=>entry.isIntersecting)){$('.placement-preview').classList.add('how-preview-active');placementObserver.disconnect();}},{threshold:.4});placementObserver.observe($('.placement-preview'));
 }else{
-  gachaVisible=true;syncGachaPlayback();howAssignmentVisible=true;startHowHighlight();$('.placement-preview').classList.add('how-preview-active');
+  howAssignmentVisible=true;startHowHighlight();$('.placement-preview').classList.add('how-preview-active');
 }
 
 const dialog=$('#info-dialog');

@@ -16,22 +16,22 @@
 <body class="pay-body">
 <!-- Local-only sandbox (TW-WEB-PAY-SANDBOX-001). Not part of dist/, never deployed.
      Calls the REAL PortOne V2 browser SDK with a Store ID / channel key typed by the user, so a TEST channel
-     (KG Inicis, test MID INIpayTest) opens the real KG Inicis test payment window. Nothing is sent to the
+     (NHN KCP) opens the real NHN KCP test payment window. Nothing is sent to the
      Twigly server: no order, no `complete`, no draw ticket. No key or ID is stored in this file. -->
 <main id="main" class="pay-main"><div class="pay-wrap">
 <h1 class="pay-title">PortOne 테스트 채널 결제창 확인 (local only)</h1>
 
 <div class="sb-warn" role="note"><strong>로컬 전용 · 테스트 채널 전용</strong>
 이 페이지는 공개 배포 대상이 아닌 로컬 확인 도구예요. 반드시 포트원 <b>테스트</b> 채널 키만 넣으세요. <b>실연동(운영) 채널 키는 넣지 마세요</b> — 실제 결제가 일어날 수 있어요.
-이 결제는 Twigly 서버에 기록되지 않으며 뽑기도 진행되지 않아요(서버 주문 생성·complete 호출 없음).</div>
+이 결제는 Twigly 서버에 기록되지 않으며 캐릭터도 지급되지 않아요(서버 주문 생성·complete 호출 없음).</div>
 
 <section class="pay-card" aria-labelledby="sb-guide-h">
 <h2 id="sb-guide-h">사용 방법</h2>
 <ol class="sb-guide">
 <li>포트원 관리자 콘솔 → 결제 연동 → 채널 관리에서 <b>테스트</b> 탭을 선택해요.</li>
-<li>KG이니시스 테스트 채널(MID <code>INIpayTest</code>)이 없으면 추가해요. 결제 모듈은 V2(일반결제)로 선택해요.</li>
+<li>NHN KCP 테스트 채널이 없으면 추가해요. 결제 모듈은 V2(일반결제)로 선택해요.</li>
 <li>콘솔의 <b>Store ID</b>(<code>store-</code>로 시작)와 그 테스트 채널의 <b>채널 키</b>(<code>channel-key-</code>로 시작)를 아래에 붙여 넣어요.</li>
-<li>"테스트 결제창 열기"를 누르면 실제 KG이니시스 테스트 결제창이 떠요. 결과·오류 코드는 아래 "결과"에 그대로 표시돼요.</li>
+<li>"테스트 결제창 열기"를 누르면 실제 NHN KCP 테스트 결제창이 떠요. 결과·오류 코드는 아래 "결과"에 그대로 표시돼요.</li>
 </ol>
 </section>
 
@@ -51,7 +51,7 @@
   <option value="TOSSPAY">TOSSPAY</option><option value="SAMSUNGPAY">SAMSUNGPAY</option><option value="PAYCO">PAYCO</option></select></div>
 <div class="sb-row"><label for="sb-window">PC 창 유형 (windowType.pc)</label><select id="sb-window">
   <option value="" selected>지정 안 함 — dist/pay 와 동일 (PG 기본값)</option><option value="IFRAME">IFRAME</option><option value="POPUP">POPUP</option></select></div>
-<fieldset class="pay-buyer"><legend>구매자 정보 (KG이니시스 PC 필수 · 테스트용 더미값)</legend>
+<fieldset class="pay-buyer"><legend>구매자 정보 (NHN KCP 테스트용 더미값)</legend>
 <div class="sb-row"><label for="sb-name">이름</label><input id="sb-name" type="text" value="홍길동"></div>
 <div class="sb-row"><label for="sb-phone">휴대폰 번호 (숫자만)</label><input id="sb-phone" type="tel" value="01012345678"></div>
 <div class="sb-row"><label for="sb-email">이메일</label><input id="sb-email" type="email" value="buyer@example.com"></div>
@@ -126,12 +126,12 @@
     if (!channelKey.startsWith('channel-key-')) warn.push('채널 키가 channel-key- 로 시작하지 않아요.');
     if (f.remember.checked) try { storage()?.setItem(SAVE_KEY, JSON.stringify({ storeId, channelKey })); } catch { /* ignore */ }
 
-    // KG Inicis rejects an oid longer than 40 chars; sbx- + 32 hex = 36 (same shape as the server's twigly- + 32 hex = 39).
+    // NHN KCP rejects an oid longer than 40 chars; sbx- + 32 hex = 36 (same shape as the server's twigly- + 32 hex = 39).
     const paymentId = `sbx-${uuid().replace(/-/g, '').toLowerCase()}`;
-    if (paymentId.length > 40) return formError(`paymentId가 ${paymentId.length}자예요 (이니시스 제한 40자).`);
+    if (paymentId.length > 40) return formError(`paymentId가 ${paymentId.length}자예요 (NHN KCP 제한 40자).`);
     // Same structure as dist/pay/pay.js (storeId, channelKey, paymentId, orderName, totalAmount, currency, payMethod, customer, redirectUrl).
     const request = {
-      storeId, channelKey, paymentId, orderName: '동물 위젯 뽑기 1회 (테스트)', totalAmount: amount, currency: 'KRW',
+      storeId, channelKey, paymentId, orderName: 'Twigly 동물 위젯 치즈냥', totalAmount: amount, currency: 'KRW',
       payMethod: f.method.value,
       customer: { fullName: f.name.value.trim(), phoneNumber: f.phone.value.replace(/[\s-]/g, ''), email: f.email.value.trim() },
       redirectUrl: pageURL()
@@ -139,7 +139,7 @@
     if (f.method.value === 'EASY_PAY' && f.provider.value) request.easyPay = { easyPayProvider: f.provider.value };
     if (f.window.value) request.windowType = { pc: f.window.value };
     show(f.request, { ...request, channelKey: mask(channelKey), _paymentIdLength: `${paymentId.length}자 (제한 1~40)`, ...(warn.length ? { _warnings: warn } : {}) });
-    f.idInfo.textContent = `paymentId: ${paymentId} (${paymentId.length}자, 이니시스 oid 제한 1~40자)`;
+    f.idInfo.textContent = `paymentId: ${paymentId} (${paymentId.length}자, NHN KCP oid 제한 1~40자)`;
     show(f.result, '결제창을 여는 중…');
 
     f.submit.disabled = true;

@@ -9,7 +9,7 @@ import http.server, json, os, subprocess, sys, threading, time
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BROWSERS = [r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe", r"C:\Program Files\Google\Chrome\Application\chrome.exe",
             "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge"]
-# Current payment_id: twigly- + order UUID without hyphens (39 chars). KG Inicis maps PortOne paymentId to oid (1~40 chars).
+# Current payment_id: twigly- + order UUID without hyphens (39 chars). NHN KCP maps PortOne paymentId to oid (1~40 chars).
 ID = "twigly-3f2b8c1e8a4d4c2b9f1e0123456789ab"
 ORDER_ID = "3f2b8c1e-8a4d-4c2b-9f1e-0123456789ab"
 LEGACY_ID = f"twigly-{ORDER_ID}"  # older form, still accepted by the page and the server
@@ -20,40 +20,13 @@ IN_PROGRESS = "결제가 진행 중이에요"  # checkout 409 PAYMENT_IN_PROGRES
 KEY = "twigly.pay.buyer.v1"
 SAVED = {"name": "김저장", "phone": "01098765432", "email": "saved@example.com"}
 EMPTY = {"name": "", "phone": "", "email": "", "remember": False}
-# Pre-payment wording: one draw runs right after payment, no ticket (user decision 2026-12-17, same rules as macOS).
 # Examples of payments that cannot be delivered added to the refund sentence (user decision 2026-12-18).
-TERMS = ("동물 위젯 뽑기 1회 1,900원입니다. 결제가 완료되면 즉시 뽑기 1회가 진행되며, "
-         "디지털 콘텐츠 제공이 시작된 것으로 보아 이후 단순 변심 및 뽑기 결과에 따른 청약철회(환불)가 제한될 수 있습니다. "
+TERMS = ("Windows 캐릭터 1종 1,900원입니다. 결제가 완료되면 즉시 선택한 캐릭터가 지급되며, "
+         "디지털 콘텐츠 제공이 시작된 것으로 보아 이후 단순 변심에 따른 청약철회(환불)가 제한될 수 있습니다. "
          "결제 후 동물 위젯이 지급되지 않았거나 중복 결제·결제 오류가 있는 경우에는 환불을 요청할 수 있으며, 지급할 수 없는 결제(결제 전 탈퇴, 모든 위젯 보유 등)는 결제 금액 전액이 자동으로 환불됩니다. 위 내용을 확인했으며 결제에 동의합니다.")
-ORDER_NAME = "동물 위젯 뽑기 1회"  # PortOne order name sent by the server (was "동물 위젯 뽑기권 1장")
+ORDER_NAME = "Twigly 동물 위젯 치즈냥"
 NONE = {"all": False, "items": [False, False, False], "submitDisabled": True}
 ALL = {"all": True, "items": [True, True, True], "submitDisabled": False}
-TOTAL = 26  # characters in the catalog (pricing page "총 26종")
-
-
-def odds_text(owned):
-    """Expected probability cell for one character when `owned` characters are already owned."""
-    left = TOTAL - owned
-    pct = 100 / left
-    if left == 1:
-        return "1/1 · 100%"
-    exact = abs(pct * 100 - round(pct * 100)) < 1e-9
-    return f"1/{left} · {'' if exact else '약 '}{pct:.2f}%"
-
-
-def odds_ok(r):
-    rows = r["oddsRows"]
-    if [row["owned"] for row in rows] != [0, 10, 20, 25]:
-        return False
-    for row in rows:
-        owned, left = row["owned"], TOTAL - row["owned"]
-        if not row["cells"][0].startswith(f"{owned}마리") or not row["cells"][1].startswith(f"{left}종"):
-            return False
-        if row["cells"][2] != odds_text(owned):
-            return False
-    text = r["odds"]
-    return ("아직 보유하지 않은 캐릭터 중 1종" in text and "같은 확률" in text and "중복으로 나오지 않" in text
-            and "26 − 보유한 캐릭터 수" in text and r["oddsLink"] == "../pricing/#odds")
 
 
 def step(r, i):
@@ -129,15 +102,13 @@ CHECKS = {
     "invalid-hex-short": [notice("invalid"), lambda r: not r["calls"]],
     "invalid-prefix": [notice("invalid"), lambda r: not r["calls"]],
     "invalid-mixed-hyphens": [notice("invalid"), lambda r: not r["calls"]],
-    "legacy-id": [notice("done", DONE), lambda r: r["calls"][0]["path"] == f"checkout?payment_id={LEGACY_ID}",
-                  lambda r: len(r["payments"]) == 1 and r["payments"][0]["paymentId"] == LEGACY_ID,
-                  lambda r: [json.loads(c["body"]) for c in calls("complete")(r)] == [{"payment_id": LEGACY_ID}]],
+    "legacy-id": [notice("error"), lambda r: not r["payments"]],
     "pending": [only("pay-checkout"), lambda r: r["amount"] == "1,900원", lambda r: r["orderName"] == ORDER_NAME,
                 lambda r: r["remaining"] == "15:00 남음" and r["remainingLabel"] == "남은 결제 가능 시간",
                 lambda r: r["remainingRole"] == "timer" and r["remainingLive"] == "off" and r["activeTimers"] == 1,
-                lambda r: r["title"] == "동물 위젯 뽑기 구매" and r["titleAlign"] in ("left", "start") and not r["subtitle"],
-                lambda r: "결제 완료 즉시 뽑기 1회 진행" in r["summary"] and "뽑기권" not in r["summary"],
-                lambda r: "즉시 뽑기 1회가 진행" in r["footerDelivery"] and "뽑기권" not in r["footerDelivery"] and "캐릭터 1종" not in r["footerDelivery"], lambda r: r["buttonsDisabled"] == [True], lambda r: r["submitLabel"] == "1,900원 결제하기",
+                lambda r: r["title"] == "Windows 캐릭터 선택 구매" and r["titleAlign"] in ("left", "start") and not r["subtitle"],
+                lambda r: "결제 확인 즉시 선택한 캐릭터 지급" in r["summary"] and "뽑기권" not in r["summary"],
+                lambda r: "즉시 구매한 동물 위젯이" in r["footerDelivery"] and "뽑기권" not in r["footerDelivery"] and "캐릭터 1종" not in r["footerDelivery"], lambda r: r["buttonsDisabled"] == [True], lambda r: r["submitLabel"] == "1,900원 결제하기",
                 lambda r: r["calls"][0]["method"] == "GET" and r["calls"][0]["headers"] is None and r["calls"][0]["credentials"] == "omit",
                 lambda r: r["calls"][0]["path"] == f"checkout?payment_id={ID}", lambda r: r["focused"] == "pay-checkout-heading",
                 lambda r: r["restored"] == EMPTY and not r["stored"] and not writes(r),
@@ -145,12 +116,15 @@ CHECKS = {
                 lambda r: r["footerBusinessShown"] and not r["footerToggle"],
                 lambda r: r["termsVisible"] and r["termsText"] == TERMS,
                 lambda r: r["links"] == ["../policies.html#refund", "../policies.html#terms", "../policies.html#privacy", "../policies.html#portone-processing"],
-                lambda r: r["radios"] == 0, odds_ok],
-    # paid: earlier ticket-model orders (or an older server) keep the ticket wording.
-    "paid": [notice("done", DONE), lambda r: "뽑기권 1장이 지급됐어요" in r["noticeText"] and "원할 때 사용할 수 있어요" in r["noticeText"],
+                lambda r: r["radios"] == 0, lambda r: not r["hasOdds"]],
+    "wrong-prefix": [notice("error"), lambda r: not r["payments"]],
+    "wrong-order": [notice("mismatch"), lambda r: not r["payments"]],
+    "wrong-final-id": [notice("mismatch")],
+    "wrong-complete-id": [notice("mismatch"), lambda r: len(calls("complete")(r)) == 1],
+    "wrong-sdk-id": [notice("mismatch"), lambda r: not calls("complete")(r)],
+    "paid": [notice("processing"), lambda r: "다시 결제하지" in r["noticeText"] and "지급이 완료" not in r["noticeText"],
              lambda r: "뽑기가 시작돼요" not in r["noticeText"], lambda r: not r["retryVisible"], lambda r: r["activeTimers"] == 0],
-    # fulfilled: current model, one draw already ran on the server.
-    "fulfilled": [notice("done", DONE), lambda r: "결제가 확인되어 뽑기 1회가 진행됐어요" in r["noticeText"] and "결과를 확인해 주세요" in r["noticeText"],
+    "fulfilled": [notice("done", DONE), lambda r: "캐릭터 지급이 완료" in r["noticeText"] and "확인해 주세요" in r["noticeText"],
                   lambda r: "뽑기권" not in r["noticeText"], lambda r: not r["retryVisible"], lambda r: r["activeTimers"] == 0],
     "expired": [notice("expired"), lambda r: "앱에서 다시 시도" in r["noticeText"]],
     "expired-clock": [notice("expired"), lambda r: r["activeTimers"] == 0],
@@ -160,7 +134,12 @@ CHECKS = {
     "unavailable": [notice("unavailable"), lambda r: r["retryVisible"]],
     "checkout-transient": [only("pay-checkout"), lambda r: len(r["calls"]) == 3 and r["sleeps"] == 2],
     "checkout-bad-body": [notice("error")],
-    "card-success": [notice("done", DONE), no_console, lambda r: checkout_calls(r) == 2, lambda r: "뽑기 1회가 진행됐어요" in r["noticeText"], lambda r: r["disabledAfterConsent"] == [False], lambda r: len(r["payments"]) == 1, lambda r: len(calls("complete")(r)) == 1,
+    "no-character": [notice("error"), lambda r: not r["payments"]],
+    "wrong-name": [notice("error"), lambda r: not r["payments"]],
+    "legacy-name": [notice("error"), lambda r: not r["payments"]],
+    "long-name": [notice("error"), lambda r: not r["payments"]],
+    "changed-character": [notice("mismatch"), lambda r: not r["payments"]],
+    "card-success": [notice("done", DONE), no_console, lambda r: checkout_calls(r) == 2, lambda r: "구매 내역" in r["noticeText"], lambda r: r["disabledAfterConsent"] == [False], lambda r: len(r["payments"]) == 1, lambda r: len(calls("complete")(r)) == 1,
                      complete_bodies_only_payment_id,
                      lambda r: {k: r["payments"][0][k] for k in ("storeId", "channelKey", "paymentId", "orderName", "totalAmount", "currency", "payMethod")}
                      == {"storeId": "store-test-fake", "channelKey": "channel-key-test-fake", "paymentId": ID, "orderName": ORDER_NAME,
@@ -168,7 +147,7 @@ CHECKS = {
                      lambda r: r["payments"][0]["customer"] == {"fullName": "김테스트", "phoneNumber": "01012345678", "email": "buyer@example.com"},
                      lambda r: r["payments"][0]["redirectUrl"] == f"https://twigly-official.github.io/Twigly/pay/?payment_id={ID}",
                      lambda r: r["payments"][0]["redirectUrl"] == "https://twigly-official.github.io/Twigly/pay/?payment_id=twigly-3f2b8c1e8a4d4c2b9f1e0123456789ab",
-                     # PortOne paymentId becomes the KG Inicis oid: must be 1~40 chars.
+                     # PortOne paymentId becomes the NHN KCP oid: must be 1~40 chars.
                      lambda r: 1 <= len(r["payments"][0]["paymentId"]) <= OID_MAX,
                      # Countdown stops while the payment window is open and stays stopped after completion.
                      lambda r: r["timersDuringPayment"] == 0 and r["activeTimers"] == 0],
@@ -198,23 +177,23 @@ CHECKS = {
                          lambda r: step(r, 1)["live"] == "결제 가능 시간이 1분 남았어요." and step(r, 2)["live"] == step(r, 1)["live"],
                          lambda r: step(r, 3)["visible"] == ["pay-notice"] and step(r, 3)["noticeState"] == "expired" and step(r, 3)["timers"] == 0,
                          lambda r: step(r, 3)["checkoutCalls"] == 2 and r["activeTimers"] == 0],
-    "countdown-final-on-reload": [notice("done", DONE), lambda r: step(r, 0)["checkoutCalls"] == 2, lambda r: r["activeTimers"] == 0],
+    "countdown-final-on-reload": [notice("processing"), lambda r: step(r, 0)["checkoutCalls"] == 2, lambda r: r["activeTimers"] == 0],
     "countdown-expire-no-pay": [notice("expired"), lambda r: not r["payments"], lambda r: r["activeTimers"] == 0],
-    "complete-retry": [notice("done", DONE), lambda r: len(calls("complete")(r)) == 3, complete_bodies_only_payment_id],
+    "complete-retry": [notice("processing"), lambda r: len(calls("complete")(r)) == 3, complete_bodies_only_payment_id],
     "complete-failed": [notice("failed"), lambda r: r["retryVisible"] and r["retryLabel"] == "다시 결제하기",
                         api_failure("PAYMENT_FAILED", 409), lambda r: not console_entries("PortOne requestPayment failed")(r), console_private_free],
     "complete-down": [notice("error"), lambda r: len(calls("complete")(r)) == 4, lambda r: r["retryVisible"] and r["retryLabel"] == "다시 확인"],
     "complete-mismatch": [notice("mismatch"), lambda r: len(calls("complete")(r)) == 1, lambda r: not r["retryVisible"]],
     "complete-refund": [notice("refund_required")],
     "redirect-pending": [only("pay-loading"), lambda r: "이동" in r["loadingText"], lambda r: not calls("complete")(r)],
-    "return-success": [notice("done", DONE), lambda r: "뽑기 1회가 진행됐어요" in r["noticeText"], lambda r: r["replaced"] == [f"?payment_id={ID}"], lambda r: [c["path"] for c in r["calls"]] == ["complete"],
+    "return-success": [notice("done", DONE), lambda r: "구매 내역" in r["noticeText"], lambda r: r["replaced"] == [f"?payment_id={ID}"], lambda r: [c["path"] for c in r["calls"]] == ["complete"],
                        complete_bodies_only_payment_id],
     "return-fail": [only("pay-checkout"), lambda r: [c["path"] for c in r["calls"]] == ["complete", f"checkout?payment_id={ID}"], lambda r: "다시 시도" in r["error"], lambda r: "취소" in r["error"],
                     lambda r: r["replaced"] == [f"?payment_id={ID}"],
                     portone_failure("redirect", "FAILURE_TYPE_PG", message="취소", pgCode="PG-77", pgMessage="거절"),
                     api_failure("PAYMENT_FAILED", 409), console_private_free],
-    "window-cancel-but-paid": [notice("done", DONE), lambda r: len(calls("complete")(r)) == 1, portone_failure("window", "FAILURE_TYPE_TIMEOUT"), console_private_free],
-    "return-fail-but-paid": [notice("done", DONE), lambda r: [c["path"] for c in r["calls"]] == ["complete"]],
+    "window-cancel-but-paid": [notice("processing"), lambda r: len(calls("complete")(r)) == 1, portone_failure("window", "FAILURE_TYPE_TIMEOUT"), console_private_free],
+    "return-fail-but-paid": [notice("processing"), lambda r: [c["path"] for c in r["calls"]] == ["complete"]],
     "return-mismatch": [notice("invalid"), lambda r: not r["calls"]],
     "sdk-fail": [only("pay-checkout"), lambda r: "불러오지 못했어요" in r["error"], lambda r: r["buttonsDisabled"] == [False],
                  lambda r: [(e["level"], e["args"][1]["name"], e["args"][1]["message"]) for e in console_entries("PortOne SDK load failed")(r)] == [("error", "Error", "SDK")],
@@ -226,38 +205,38 @@ CHECKS = {
                      == [("error", "TypeError", "fake requestPayment error")],
                      lambda r: "fake requestPayment error" in console_entries("PortOne requestPayment threw")(r)[0]["args"][1]["stack"], console_private_free],
     # "Remember in this browser" (opt-in, default off, saved only after validation passes).
-    "remember-default": [notice("done", DONE), lambda r: r["restored"] == EMPTY, lambda r: not r["stored"] and not writes(r), lambda r: len(r["payments"]) == 1],
-    "remember-save": [notice("done", DONE), lambda r: writes(r) == [f"set:{KEY}"],
+    "remember-default": [notice("processing"), lambda r: r["restored"] == EMPTY, lambda r: not r["stored"] and not writes(r), lambda r: len(r["payments"]) == 1],
+    "remember-save": [notice("processing"), lambda r: writes(r) == [f"set:{KEY}"],
                       lambda r: json.loads(r["stored"][KEY]) == {"name": "김테스트", "phone": "01012345678", "email": "buyer@example.com"},
                       lambda r: all(c["body"] is None or "buyer@example.com" not in c["body"] for c in r["calls"])],
     "remember-invalid-no-save": [only("pay-checkout"), lambda r: not r["payments"], lambda r: not r["stored"] and not writes(r)],
     "remember-no-consent-no-save": [only("pay-checkout"), lambda r: not r["payments"], lambda r: not r["stored"] and not writes(r)],
     "remember-prefill": [only("pay-checkout"), lambda r: r["restored"] == {**SAVED, "remember": True}, lambda r: r["stored"] == {KEY: json.dumps(SAVED, ensure_ascii=False, separators=(",", ":"))},
                          lambda r: not writes(r)],
-    "remember-prefill-pay": [notice("done", DONE), lambda r: r["payments"][0]["customer"] == {"fullName": "김저장", "phoneNumber": "01098765432", "email": "saved@example.com"},
+    "remember-prefill-pay": [notice("processing"), lambda r: r["payments"][0]["customer"] == {"fullName": "김저장", "phoneNumber": "01098765432", "email": "saved@example.com"},
                              lambda r: json.loads(r["stored"][KEY]) == SAVED],
     "remember-uncheck": [only("pay-checkout"), lambda r: r["restored"]["remember"] is True, lambda r: not r["rememberChecked"],
                          lambda r: not r["stored"] and f"remove:{KEY}" in r["storageOps"], lambda r: r["fields"]["email"] == "saved@example.com"],
     "remember-corrupt": [only("pay-checkout"), lambda r: r["restored"] == EMPTY, lambda r: not r["stored"] and f"remove:{KEY}" in r["storageOps"]],
     "remember-bad-shape": [only("pay-checkout"), lambda r: r["restored"] == EMPTY, lambda r: not r["stored"] and f"remove:{KEY}" in r["storageOps"]],
-    "remember-storage-throws": [notice("done", DONE), lambda r: len(r["payments"]) == 1, lambda r: {"get:throw", "set:throw", "remove:throw"} <= set(r["storageOps"])],
+    "remember-storage-throws": [notice("processing"), lambda r: len(r["payments"]) == 1, lambda r: {"get:throw", "set:throw", "remove:throw"} <= set(r["storageOps"])],
     # Required consents: every item must be checked before the PortOne window can open.
     "consent-partial": [only("pay-checkout"), lambda r: r["disabledAfterConsent"] == [True], lambda r: not r["payments"],
                         lambda r: "필수 항목" in r["error"], lambda r: r["focused"] == "pay-consent-privacy",
                         lambda r: r["consentSteps"][0] == {"all": False, "items": [True, True, False], "submitDisabled": True}],
     "consent-all-toggle": [only("pay-checkout"), lambda r: r["consentSteps"] == [NONE, ALL, NONE], lambda r: not r["payments"]],
-    "consent-all-then-pay": [notice("done", DONE), lambda r: r["consentSteps"] == [NONE, ALL], lambda r: len(r["payments"]) == 1 and r["payments"][0]["payMethod"] == "CARD"],
+    "consent-all-then-pay": [notice("processing"), lambda r: r["consentSteps"] == [NONE, ALL], lambda r: len(r["payments"]) == 1 and r["payments"][0]["payMethod"] == "CARD"],
     "consent-item-uncheck": [only("pay-checkout"), lambda r: r["consentSteps"] == [NONE, ALL, {"all": False, "items": [True, True, False], "submitDisabled": True}],
                              lambda r: not r["payments"], lambda r: "필수 항목" in r["error"]],
-    "remember-storage-blocked": [notice("done", DONE), lambda r: len(r["payments"]) == 1, lambda r: "access:throw" in r["storageOps"]],
+    "remember-storage-blocked": [notice("processing"), lambda r: len(r["payments"]) == 1, lambda r: "access:throw" in r["storageOps"]],
     # Retry guard: re-read after a failed window, re-check before opening the window, PAYMENT_IN_PROGRESS notice.
     "window-fail-then-expired": [notice("expired"), lambda r: len(r["payments"]) == 1, lambda r: checkout_calls(r) == 3,
                                  lambda r: len(calls("complete")(r)) == 1, lambda r: r["activeTimers"] == 0],
     "window-fail-then-in-progress": [notice("in_progress", IN_PROGRESS), lambda r: len(r["payments"]) == 1, lambda r: checkout_calls(r) == 3,
                                      lambda r: r["retryVisible"] and r["retryLabel"] == "다시 확인", lambda r: r["activeTimers"] == 0],
-    "prepay-fulfilled": [notice("done", DONE), lambda r: "뽑기 1회가 진행됐어요" in r["noticeText"], lambda r: not r["payments"],
+    "prepay-fulfilled": [notice("done", DONE), lambda r: "구매 내역" in r["noticeText"], lambda r: not r["payments"],
                          lambda r: checkout_calls(r) == 2, lambda r: not calls("complete")(r), lambda r: r["activeTimers"] == 0],
-    "prepay-paid": [notice("done", DONE), lambda r: "뽑기권 1장이 지급됐어요" in r["noticeText"], lambda r: not r["payments"], lambda r: checkout_calls(r) == 2],
+    "prepay-paid": [notice("processing"), lambda r: "구매 내역" in r["noticeText"], lambda r: not r["payments"], lambda r: checkout_calls(r) == 2],
     "prepay-expired": [notice("expired"), lambda r: not r["payments"], lambda r: checkout_calls(r) == 2, lambda r: r["activeTimers"] == 0],
     "prepay-expired-clock": [notice("expired"), lambda r: not r["payments"], lambda r: checkout_calls(r) == 2],
     "prepay-in-progress": [notice("in_progress", IN_PROGRESS), lambda r: not r["payments"], lambda r: checkout_calls(r) == 2,
@@ -265,8 +244,7 @@ CHECKS = {
                            lambda r: r["retryVisible"] and r["retryLabel"] == "다시 확인", api_failure("PAYMENT_IN_PROGRESS", 409), lambda r: r["activeTimers"] == 0],
     # Transient lookup failures are retried (3 sleeps) before the error notice; the window never opens.
     "prepay-network": [notice("error"), lambda r: not r["payments"], lambda r: checkout_calls(r) == 5 and r["sleeps"] == 3],
-    "prepay-amount-changed": [only("pay-checkout"), lambda r: not r["payments"], lambda r: r["amount"] == "2,900원" and r["submitLabel"] == "2,900원 결제하기",
-                              lambda r: checkout_calls(r) == 3],
+    "prepay-amount-changed": [notice("error"), lambda r: not r["payments"], lambda r: checkout_calls(r) == 2],
     "in-progress": [notice("in_progress", IN_PROGRESS), lambda r: r["retryVisible"] and r["retryLabel"] == "다시 확인", api_failure("PAYMENT_IN_PROGRESS", 409)],
     "in-progress-retry": [only("pay-checkout"), lambda r: checkout_calls(r) == 2, lambda r: r["activeTimers"] == 1],
     "other-409": [notice("error", "결제 정보를 불러오지 못했어요"), lambda r: r["retryVisible"] and r["retryLabel"] == "다시 시도", api_failure("ORDER_NOT_PAYABLE", 409)],
