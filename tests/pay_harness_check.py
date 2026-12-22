@@ -19,9 +19,10 @@ DONE = "결제가 완료됐어요"
 IN_PROGRESS = "결제가 진행 중이에요"  # checkout 409 PAYMENT_IN_PROGRESS notice title
 KEY = "twigly.pay.buyer.v1"
 SAVED = {"name": "김저장", "phone": "01098765432", "email": "saved@example.com"}
-EMPTY = {"name": "", "phone": "", "email": "", "remember": False}
+EMPTY = {"name": "", "phone": "", "email": ""}
+PURGED = [f"remove:{KEY}"]  # the only storage operation left: deleting the removed "remember" value on load
 # Examples of payments that cannot be delivered added to the refund sentence (user decision 2026-12-18).
-TERMS = ("Windows 캐릭터 1종 1,900원입니다. 결제가 완료되면 즉시 선택한 캐릭터가 지급되며, "
+TERMS = ("결제가 완료되면 즉시 선택한 캐릭터가 지급되며, "
          "디지털 콘텐츠 제공이 시작된 것으로 보아 이후 단순 변심에 따른 청약철회(환불)가 제한될 수 있습니다. "
          "결제 후 동물 위젯이 지급되지 않았거나 중복 결제·결제 오류가 있는 경우에는 환불을 요청할 수 있으며, 지급할 수 없는 결제(결제 전 탈퇴, 모든 위젯 보유 등)는 결제 금액 전액이 자동으로 환불됩니다. 위 내용을 확인했으며 결제에 동의합니다.")
 ORDER_NAME = "Twigly 동물 위젯 치즈냥"
@@ -106,12 +107,13 @@ CHECKS = {
     "pending": [only("pay-checkout"), lambda r: r["amount"] == "1,900원", lambda r: r["orderName"] == ORDER_NAME,
                 lambda r: r["remaining"] == "15:00 남음" and r["remainingLabel"] == "남은 결제 가능 시간",
                 lambda r: r["remainingRole"] == "timer" and r["remainingLive"] == "off" and r["activeTimers"] == 1,
-                lambda r: r["title"] == "Windows 캐릭터 선택 구매" and r["titleAlign"] in ("left", "start") and not r["subtitle"],
+                lambda r: r["title"] == "캐릭터 구매" and r["titleAlign"] in ("left", "start") and not r["subtitle"],
                 lambda r: "결제 확인 즉시 선택한 캐릭터 지급" in r["summary"] and "뽑기권" not in r["summary"],
                 lambda r: "즉시 구매한 동물 위젯이" in r["footerDelivery"] and "뽑기권" not in r["footerDelivery"] and "캐릭터 1종" not in r["footerDelivery"], lambda r: r["buttonsDisabled"] == [True], lambda r: r["submitLabel"] == "1,900원 결제하기",
                 lambda r: r["calls"][0]["method"] == "GET" and r["calls"][0]["headers"] is None and r["calls"][0]["credentials"] == "omit",
                 lambda r: r["calls"][0]["path"] == f"checkout?payment_id={ID}", lambda r: r["focused"] == "pay-checkout-heading",
-                lambda r: r["restored"] == EMPTY and not r["stored"] and not writes(r),
+                lambda r: r["restored"] == EMPTY and not r["stored"] and r["storageOps"] == PURGED,
+                lambda r: not r["hasRemember"] and "기억" not in r["buyerHint"],
                 lambda r: all(x in r["footerBusiness"] for x in ("트위글리", "손유나", "010-2507-2680", "709-06-03877", "경상북도 영주시", "신고 면제")),
                 lambda r: r["footerBusinessShown"] and not r["footerToggle"],
                 lambda r: r["termsVisible"] and r["termsText"] == TERMS,
@@ -205,22 +207,24 @@ CHECKS = {
                      lambda r: [(e["level"], e["args"][1]["name"], e["args"][1]["message"]) for e in console_entries("PortOne requestPayment threw")(r)]
                      == [("error", "TypeError", "fake requestPayment error")],
                      lambda r: "fake requestPayment error" in console_entries("PortOne requestPayment threw")(r)[0]["args"][1]["stack"], console_private_free],
-    # "Remember in this browser" (opt-in, default off, saved only after validation passes).
-    "remember-default": [notice("processing"), lambda r: r["restored"] == EMPTY, lambda r: not r["stored"] and not writes(r), lambda r: len(r["payments"]) == 1],
-    "remember-save": [notice("processing"), lambda r: writes(r) == [f"set:{KEY}"],
-                      lambda r: json.loads(r["stored"][KEY]) == {"name": "김테스트", "phone": "01012345678", "email": "buyer@example.com"},
+    # "Remember in this browser" was removed (user decision 2026-12-22): no checkbox, nothing read or written,
+    # and any value saved by the old option is deleted on load. Scenario names are kept from the old feature.
+    "remember-default": [notice("processing"), lambda r: r["restored"] == EMPTY, lambda r: not r["stored"] and r["storageOps"] == PURGED,
+                         lambda r: len(r["payments"]) == 1, lambda r: not r["hasRemember"]],
+    "remember-save": [notice("processing"), lambda r: not r["stored"] and r["storageOps"] == PURGED and not writes(r), lambda r: not r["hasRemember"],
+                      lambda r: r["payments"][0]["customer"] == {"fullName": "김테스트", "phoneNumber": "01012345678", "email": "buyer@example.com"},
                       lambda r: all(c["body"] is None or "buyer@example.com" not in c["body"] for c in r["calls"])],
-    "remember-invalid-no-save": [only("pay-checkout"), lambda r: not r["payments"], lambda r: not r["stored"] and not writes(r)],
-    "remember-no-consent-no-save": [only("pay-checkout"), lambda r: not r["payments"], lambda r: not r["stored"] and not writes(r)],
-    "remember-prefill": [only("pay-checkout"), lambda r: r["restored"] == {**SAVED, "remember": True}, lambda r: r["stored"] == {KEY: json.dumps(SAVED, ensure_ascii=False, separators=(",", ":"))},
-                         lambda r: not writes(r)],
-    "remember-prefill-pay": [notice("processing"), lambda r: r["payments"][0]["customer"] == {"fullName": "김저장", "phoneNumber": "01098765432", "email": "saved@example.com"},
-                             lambda r: json.loads(r["stored"][KEY]) == SAVED],
-    "remember-uncheck": [only("pay-checkout"), lambda r: r["restored"]["remember"] is True, lambda r: not r["rememberChecked"],
-                         lambda r: not r["stored"] and f"remove:{KEY}" in r["storageOps"], lambda r: r["fields"]["email"] == "saved@example.com"],
-    "remember-corrupt": [only("pay-checkout"), lambda r: r["restored"] == EMPTY, lambda r: not r["stored"] and f"remove:{KEY}" in r["storageOps"]],
-    "remember-bad-shape": [only("pay-checkout"), lambda r: r["restored"] == EMPTY, lambda r: not r["stored"] and f"remove:{KEY}" in r["storageOps"]],
-    "remember-storage-throws": [notice("processing"), lambda r: len(r["payments"]) == 1, lambda r: {"get:throw", "set:throw", "remove:throw"} <= set(r["storageOps"])],
+    "remember-invalid-no-save": [only("pay-checkout"), lambda r: not r["payments"], lambda r: not r["stored"] and r["storageOps"] == PURGED],
+    "remember-no-consent-no-save": [only("pay-checkout"), lambda r: not r["payments"], lambda r: not r["stored"] and r["storageOps"] == PURGED],
+    "remember-prefill": [only("pay-checkout"), lambda r: r["restored"] == EMPTY, lambda r: not r["stored"] and r["storageOps"] == PURGED,
+                         lambda r: r["fields"] == EMPTY, lambda r: not r["hasRemember"]],
+    "remember-prefill-pay": [only("pay-checkout"), lambda r: not r["payments"], lambda r: "이름" in r["error"],
+                             lambda r: not r["stored"] and r["storageOps"] == PURGED],
+    "remember-uncheck": [only("pay-checkout"), lambda r: r["restored"] == EMPTY, lambda r: not r["stored"] and r["storageOps"] == PURGED,
+                         lambda r: r["fields"]["email"] == ""],
+    "remember-corrupt": [only("pay-checkout"), lambda r: r["restored"] == EMPTY, lambda r: not r["stored"] and r["storageOps"] == PURGED],
+    "remember-bad-shape": [only("pay-checkout"), lambda r: r["restored"] == EMPTY, lambda r: not r["stored"] and r["storageOps"] == PURGED],
+    "remember-storage-throws": [notice("processing"), lambda r: len(r["payments"]) == 1, lambda r: r["storageOps"] == ["remove:throw"]],
     # Required consents: every item must be checked before the PortOne window can open.
     "consent-partial": [only("pay-checkout"), lambda r: r["disabledAfterConsent"] == [True], lambda r: not r["payments"],
                         lambda r: "필수 항목" in r["error"], lambda r: r["focused"] == "pay-consent-privacy",
@@ -229,7 +233,7 @@ CHECKS = {
     "consent-all-then-pay": [notice("processing"), lambda r: r["consentSteps"] == [NONE, ALL], lambda r: len(r["payments"]) == 1 and r["payments"][0]["payMethod"] == "CARD"],
     "consent-item-uncheck": [only("pay-checkout"), lambda r: r["consentSteps"] == [NONE, ALL, {"all": False, "items": [True, True, False], "submitDisabled": True}],
                              lambda r: not r["payments"], lambda r: "필수 항목" in r["error"]],
-    "remember-storage-blocked": [notice("processing"), lambda r: len(r["payments"]) == 1, lambda r: "access:throw" in r["storageOps"]],
+    "remember-storage-blocked": [notice("processing"), lambda r: len(r["payments"]) == 1, lambda r: r["storageOps"] == ["access:throw"]],
     # Retry guard: re-read after a failed window, re-check before opening the window, PAYMENT_IN_PROGRESS notice.
     "window-fail-then-expired": [notice("expired"), lambda r: len(r["payments"]) == 1, lambda r: checkout_calls(r) == 3,
                                  lambda r: len(calls("complete")(r)) == 1, lambda r: r["activeTimers"] == 0],
