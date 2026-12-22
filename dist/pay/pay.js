@@ -13,9 +13,9 @@
   const RETRY_DELAYS = [1000, 2000, 4000];
   const FAILURE_TEXT = '결제가 취소되었거나 완료되지 않았어요. 결제된 금액은 없으며 다시 시도할 수 있어요.';
   const CONSENT_ERROR = '결제 전 안내를 확인하고 필수 항목에 모두 동의해 주세요.';
-  // Opt-in "remember in this browser" (user decision 2026-12-13): buyer fields only, this device only,
-  // never sent to the Twigly server. Written only after a payment attempt passes validation.
-  const BUYER_KEY = 'twigly.pay.buyer.v1';
+  // The former opt-in "remember in this browser" key (removed by user decision 2026-12-22). Buyer fields are
+  // no longer stored anywhere; any value left from the old feature is deleted on page load.
+  const LEGACY_BUYER_KEY = 'twigly.pay.buyer.v1';
 
   class APIError extends Error { constructor(code, status, requestId) { super(code); this.code = code; this.status = status; this.requestId = requestId; } }
   const LOG_PREFIX = '[Twigly pay]';
@@ -26,7 +26,7 @@
       status: $('pay-status'), loading: $('pay-loading'), loadingText: $('pay-loading-text'),
       checkout: $('pay-checkout'), checkoutHeading: $('pay-checkout-heading'), orderName: $('pay-order-name'),
       amount: $('pay-amount'), remaining: $('pay-remaining'), remainingLive: $('pay-remaining-live'), form: $('pay-form'), name: $('pay-name'), phone: $('pay-phone'),
-      email: $('pay-email'), remember: $('pay-remember'), consentAll: $('pay-consent-all'), error: $('pay-error'), submit: $('pay-submit'),
+      email: $('pay-email'), consentAll: $('pay-consent-all'), error: $('pay-error'), submit: $('pay-submit'),
       consents: ['pay-consent-purchase', 'pay-consent-terms', 'pay-consent-privacy'].map($),
       notice: $('pay-notice'), noticeTitle: $('pay-notice-title'), noticeText: $('pay-notice-text'), retry: $('pay-retry'), help: $('pay-help')
     };
@@ -226,24 +226,10 @@
       return notice('결제 링크가 올바르지 않아요', '이 페이지는 Twigly 앱에서 결제를 시작했을 때 열려요. Twigly 앱에서 구매를 다시 시작해 주세요.', { state: 'invalid' });
     }
 
-    // ---- Remembered buyer (localStorage) ----
-    // Any storage failure (blocked storage, private mode, quota) is ignored: payment must not depend on it.
-    function storage() { try { return env.storage() || null; } catch { return null; } }
-    function forgetBuyer() { try { storage()?.removeItem(BUYER_KEY); } catch { /* ignore */ } }
-    function rememberBuyer(value) {
-      try { storage()?.setItem(BUYER_KEY, JSON.stringify({ name: value.name, phone: value.phone, email: value.email })); } catch { /* ignore */ }
-    }
-    function restoreBuyer() {
-      let raw;
-      try { raw = storage()?.getItem(BUYER_KEY); } catch { return; }
-      if (raw === null || raw === undefined) return;
-      let value = null;
-      try { value = JSON.parse(raw); } catch { /* corrupt */ }
-      const keys = value && typeof value === 'object' && !Array.isArray(value) ? Object.keys(value).sort().join() : '';
-      if (keys !== 'email,name,phone' || invalidBuyer(value).length) { forgetBuyer(); return; }
-      ui.name.value = value.name; ui.phone.value = value.phone; ui.email.value = value.email;
-      ui.remember.checked = true;
-    }
+    // ---- Legacy buyer cleanup (localStorage) ----
+    // Deletes buyer fields saved by the removed "remember" option. Any storage failure (blocked storage,
+    // private mode) is ignored: payment must not depend on it.
+    function purgeLegacyBuyer() { try { env.storage()?.removeItem(LEGACY_BUYER_KEY); } catch { /* ignore */ } }
 
     // ---- PortOne SDK ----
     function loadSDK() {
@@ -256,7 +242,7 @@
       return sdk;
     }
 
-    // Returns [field key, message] pairs for normalized values; also used to vet a remembered buyer.
+    // Returns [field key, message] pairs for normalized values.
     function invalidBuyer({ name, phone, email }) {
       const invalid = [];
       if (typeof name !== 'string' || !name || name !== name.trim() || new TextEncoder().encode(name).length > 30) invalid.push(['name', '이름을 입력해 주세요. (한글 10자 이내)']);
@@ -276,7 +262,6 @@
       }
       const missing = ui.consents.find(box => !box.checked);
       if (missing) { formError(CONSENT_ERROR); missing.focus(); return null; }
-      if (ui.remember.checked) rememberBuyer(value);
       return { fullName: value.name, phoneNumber: value.phone, email: value.email };
     }
 
@@ -367,8 +352,7 @@
     // ---- Wiring ----
     ui.submit.addEventListener('click', () => pay());
     ui.form.addEventListener('submit', event => event.preventDefault());
-    ui.remember.addEventListener('change', () => { if (!ui.remember.checked) forgetBuyer(); });
-    restoreBuyer();
+    purgeLegacyBuyer();
     const consentChanged = () => { syncConsentAll(); updateButtons(); if (consented() && ui.error.textContent === CONSENT_ERROR) formError(''); };
     ui.consentAll.addEventListener('change', () => { for (const box of ui.consents) box.checked = ui.consentAll.checked; consentChanged(); });
     for (const box of ui.consents) box.addEventListener('change', consentChanged);

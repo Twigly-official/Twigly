@@ -199,9 +199,11 @@
   await TwiglyPay.start(env);
   await wait(50);
   log.initial = snapshot();
+  // The remember checkbox was removed (2026-12-22); scenarios still set buyer.remember/uncheck to prove nothing is stored.
   const remember = document.getElementById('pay-remember');
+  log.hasRemember = !!remember || !!document.querySelector('#pay-checkout input[name=remember]');
   log.restored = { name: document.getElementById('pay-name').value, phone: document.getElementById('pay-phone').value,
-    email: document.getElementById('pay-email').value, remember: remember.checked };
+    email: document.getElementById('pay-email').value };
   const CONSENTS = ['pay-consent-purchase', 'pay-consent-terms', 'pay-consent-privacy'];
   const setConsents = ids => { for (const id of CONSENTS) { const box = document.getElementById(id); if (box.checked !== ids.includes(id)) box.click(); } };
   const consentState = () => ({ all: document.getElementById('pay-consent-all').checked, items: CONSENTS.map(id => document.getElementById(id).checked), submitDisabled: document.getElementById('pay-submit').disabled });
@@ -210,21 +212,20 @@
     document.getElementById('pay-name').value = sc.buyer.name;
     document.getElementById('pay-phone').value = sc.buyer.phone;
     document.getElementById('pay-email').value = sc.buyer.email;
-    remember.checked = !!sc.buyer.remember;
-    remember.dispatchEvent(new Event('change'));
+    if (remember) { remember.checked = !!sc.buyer.remember; remember.dispatchEvent(new Event('change')); }
     setConsents(sc.buyer.consent === true ? CONSENTS : sc.buyer.consent || []);
     log.consentSteps = [consentState()];
     for (const id of sc.consentSteps || []) { document.getElementById(id).click(); log.consentSteps.push(consentState()); }
     log.disabledAfterConsent = [document.getElementById('pay-submit').disabled];
   }
-  if (sc.uncheck === true) { remember.checked = false; remember.dispatchEvent(new Event('change')); }
+  if (sc.uncheck === true && remember) { remember.checked = false; remember.dispatchEvent(new Event('change')); }
   // forceEnable bypasses the disabled button to prove pay() itself refuses without every consent.
   if (sc.forceEnable) document.getElementById('pay-submit').disabled = false;
   log.steps = [];
   for (const ms of sc.advance || []) { await advance(ms); log.steps.push(snapshot()); }
   for (const id of sc.clicks || []) document.getElementById(id).click();
   await wait(300);
-  if (sc.uncheck === 'after-pay') { remember.checked = false; remember.dispatchEvent(new Event('change')); }
+  if (sc.uncheck === 'after-pay' && remember) { remember.checked = false; remember.dispatchEvent(new Event('change')); }
   const visible = visibleViews();
   Object.assign(log, {
     visible, noticeState: g('pay-notice').dataset.state || '', noticeTitle: g('pay-notice-title').textContent,
@@ -237,13 +238,14 @@
     footerDelivery: (document.querySelector('.site-footer .footer-service-terms dd') || {}).textContent || '', error: g('pay-error').hidden ? '' : g('pay-error').textContent,
     buttonsDisabled: [g('pay-submit').disabled], submitLabel: g('pay-submit').textContent, consentFinal: consentState(), status: g('pay-status').textContent,
     focused: document.activeElement && document.activeElement.id,
-    stored: Object.fromEntries(store), rememberChecked: remember.checked,
+    stored: Object.fromEntries(store), hasRemember: log.hasRemember, buyerHint: g('pay-buyer-hint').textContent,
     fields: { name: g('pay-name').value, phone: g('pay-phone').value, email: g('pay-email').value },
     footerBusiness: (document.querySelector('.site-footer .footer-business-details') || {}).textContent || '',
     footerBusinessShown: (() => { const el = document.querySelector('.site-footer .footer-business-details'); return !!el && el.getClientRects().length > 0 && !el.closest('details:not([open])'); })(),
     footerToggle: !!document.getElementById('footer-business-toggle'),
     termsText: g('pay-terms').textContent, termsVisible: g('pay-terms').getClientRects().length > 0,
     links: [...document.querySelectorAll('#pay-checkout a.pay-consent-link')].map(a => a.getAttribute('href')),
+    docLinks: [...document.querySelectorAll('#pay-doc-links a')].map(a => [a.firstChild.textContent, a.getAttribute('href')]), docLinksVisible: !!document.getElementById('pay-doc-links') && document.getElementById('pay-doc-links').getClientRects().length > 0,
     radios: document.querySelectorAll('#pay-checkout input[type=radio]').length, hasOdds: !!g('pay-odds')
   });
   report(log);

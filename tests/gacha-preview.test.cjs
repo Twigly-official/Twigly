@@ -28,7 +28,11 @@ test('step one shares the catalog carousel and reduced motion fallback',()=>{
 
 test('landing and pricing show the same catalog and price without draw or ownership claims',()=>{
  assert.doesNotMatch(pricing,/windows|윈도우/i);
- for(const page of [html,pricing]){
+ // The hero note was restored to the original free-ticket line (user decision 2026-12-22). It is the only
+ // allowed mention on the landing page: it must match exactly once, and the rest of the page is still checked.
+ const HERO_NOTE='<span class="hero-note">신규 회원 전원 무료 뽑기권 1장</span>';
+ assert.equal(html.split(HERO_NOTE).length,2);
+ for(const page of [html.replace(HERO_NOTE,''),pricing]){
   assert.doesNotMatch(page,/뽑|확률|가챠|랜덤|무작위|영구\s*소장|KG이니시스/);
   assert.match(page,/1,900/);
  }
