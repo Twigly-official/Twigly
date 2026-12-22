@@ -24,7 +24,7 @@ PURGED = [f"remove:{KEY}"]  # the only storage operation left: deleting the remo
 # Examples of payments that cannot be delivered added to the refund sentence (user decision 2026-12-18).
 TERMS = ("결제가 완료되면 즉시 선택한 캐릭터가 지급되며, "
          "디지털 콘텐츠 제공이 시작된 것으로 보아 이후 단순 변심에 따른 청약철회(환불)가 제한될 수 있습니다. "
-         "결제 후 동물 위젯이 지급되지 않았거나 중복 결제·결제 오류가 있는 경우에는 환불을 요청할 수 있으며, 지급할 수 없는 결제(결제 전 탈퇴, 모든 위젯 보유 등)는 결제 금액 전액이 자동으로 환불됩니다. 위 내용을 확인했으며 결제에 동의합니다.")
+         "결제 후 동물 위젯이 지급되지 않았거나 중복 결제·결제 오류가 있는 경우에는 환불을 요청할 수 있으며, 지급할 수 없는 결제(결제 전 탈퇴, 모든 위젯 보유 등)는 결제 금액 전액이 자동으로 환불됩니다.")
 ORDER_NAME = "Twigly 동물 위젯 치즈냥"
 NONE = {"all": False, "items": [False, False, False], "submitDisabled": True}
 ALL = {"all": True, "items": [True, True, True], "submitDisabled": False}
@@ -118,7 +118,7 @@ CHECKS = {
                 lambda r: r["footerBusinessShown"] and not r["footerToggle"],
                 lambda r: r["termsVisible"] and r["termsText"] == TERMS,
                 lambda r: r["docLinks"] == [["상품 안내", "../policies.html#service-delivery"], ["이용약관", "../policies.html#terms"], ["개인정보처리방침", "../policies.html#privacy"], ["환불 정책", "../policies.html#refund"]] and r["docLinksVisible"],
-                lambda r: r["links"] == ["../policies.html#service-delivery", "../policies.html#terms", "../policies.html#privacy", "../policies.html#refund", "../policies.html#refund", "../policies.html#terms", "../policies.html#privacy", "../policies.html#portone-processing"],
+                lambda r: r["links"] == ["../policies.html#service-delivery", "../policies.html#terms", "../policies.html#privacy", "../policies.html#refund", "../policies.html#service-delivery", "../policies.html#refund", "../policies.html#terms", "../policies.html#privacy", "../policies.html#portone-processing"],
                 lambda r: r["radios"] == 0, lambda r: not r["hasOdds"]],
     "wrong-prefix": [notice("error"), lambda r: not r["payments"]],
     "wrong-order": [notice("mismatch"), lambda r: not r["payments"]],
