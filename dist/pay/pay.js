@@ -1,6 +1,6 @@
 'use strict';
 // Twigly payment page. The Windows app opens /pay/?payment_id=twigly-<32 lowercase hex> in the system browser
-// (order UUID without hyphens, 39 chars: KG Inicis limits the order id to 40). The legacy twigly-<uuid> form is still accepted.
+// (order UUID without hyphens, 39 chars: NHN KCP limits the order id to 40). The legacy twigly-<uuid> form is still accepted.
 // Amount, store and channel always come from the server checkout response. The browser result of
 // the payment window is never trusted: success is shown only after the server's `complete` call.
 (() => {
@@ -8,7 +8,6 @@
   const SDK_URL = 'https://cdn.portone.io/v2/browser-sdk.js';
   const PAYMENT_ID = /^twigly-(?:[0-9a-f]{32}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/;
   const EMAIL = /^[A-Z0-9.!#$%&'*+/=?^_`{|}~-]{1,64}@(?:[A-Z0-9](?:[A-Z0-9-]{0,61}[A-Z0-9])?\.)+[A-Z0-9](?:[A-Z0-9-]{0,61}[A-Z0-9])?$/i;
-  // One pay button opens the KG Inicis window with CARD; easy pay is chosen inside that window (user decision 2026-12-13).
   const PAY_METHOD = 'CARD';
   const TRANSIENT = new Set(['NETWORK', 'TIMEOUT', 'PAYMENT_PROVIDER_UNAVAILABLE', 'SERVER_UNAVAILABLE', 'PAYMENT_RATE_LIMITED', 'BAD_RESPONSE']);
   const RETRY_DELAYS = [1000, 2000, 4000];
@@ -149,12 +148,10 @@
 
     // ---- Server state -> screen ----
     function showFinalStatus(status) {
-      // fulfilled: the server ran one draw right after confirming the payment (current model).
-      if (status === 'fulfilled')
-        return notice('결제가 완료됐어요', '결제가 확인되어 뽑기 1회가 진행됐어요. Twigly 앱에서 뽑기 결과를 확인해 주세요. 이 창은 닫아도 괜찮아요.', { state: 'done' }), true;
-      // paid: orders from the earlier ticket model (or an older server) that issued one draw ticket.
       if (status === 'paid')
-        return notice('결제가 완료됐어요', '뽑기권 1장이 지급됐어요. Twigly 앱에서 원할 때 사용할 수 있어요. 이 창은 닫아도 괜찮아요.', { state: 'done' }), true;
+        return notice('지급 처리 중이에요', '결제가 확인됐어요. 다시 결제하지 말고 잠시 후 Twigly 앱에서 구매 내역을 확인해 주세요.', { state: 'processing' }), true;
+      if (status === 'fulfilled')
+        return notice('결제가 완료됐어요', '캐릭터 지급이 완료됐어요. Twigly 앱에서 구매 내역을 확인해 주세요. 이 창은 닫아도 괜찮아요.', { state: 'done' }), true;
       if (status === 'expired')
         return notice('주문 시간이 지났어요', '이 주문은 결제할 수 없어요. Twigly 앱에서 다시 시도해 주세요.', { state: 'expired' }), true;
       if (status === 'refund_required')
@@ -163,9 +160,16 @@
         return notice('환불이 완료된 주문이에요', '이 주문의 결제는 전액 환불 처리됐어요. 환불 금액이 결제 수단에 반영되기까지 카드사·결제사에 따라 며칠이 걸릴 수 있어요.', { state: 'refunded', help: true }), true;
       return false;
     }
+    const characters = [
+      '치즈냥', '네이비냥', '말티즈', '푸들', '골든햄', '회색햄', '밤다람', '눈다람', '삼색기니', '복실기니',
+      '백토끼', '회색토끼', '갈색쿼카', '크림쿼카', '초록개골', '청개골', '구름양', '초코양', '노랑삐약',
+      '검정삐약', '갈색몽키', '황금몽키', '사막여우', '북극여우', '브라운곰', '북극곰'
+    ];
     function validCheckout(value) {
-      return value && value.status === 'pending' && value.payment_id === paymentId && Number.isSafeInteger(value.amount) && value.amount > 0
-        && typeof value.currency === 'string' && /^[A-Z]{3}$/.test(value.currency) && typeof value.order_name === 'string' && value.order_name
+      return value && value.status === 'pending' && value.payment_id === paymentId && paymentId.length <= 40 && value.amount === 1900
+        && value.currency === 'KRW' && Number.isInteger(value.character_id) && characters[value.character_id]
+        && value.order_name === `Twigly 동물 위젯 ${characters[value.character_id]}`
+        && new TextEncoder().encode(value.order_name).length <= 100
         && typeof value.store_id === 'string' && value.store_id && typeof value.channel_key === 'string' && value.channel_key
         && typeof value.expires_at === 'string' && Number.isFinite(Date.parse(value.expires_at));
     }
@@ -173,9 +177,19 @@
       return currency === 'KRW' ? `${amount.toLocaleString('ko-KR')}원` : `${amount.toLocaleString('ko-KR')} ${currency}`;
     }
 
+    function matchesOrder(value) {
+      if (value.payment_id !== paymentId || value.order_id !== orderId
+          || (order && value.character_id !== undefined && value.character_id !== order.character_id)
+          || (order && value.order_name !== undefined && value.order_name !== order.order_name)) {
+        completeError(new APIError('PAYMENT_MISMATCH', 409));
+        return false;
+      }
+      return true;
+    }
     const readCheckout = () => withRetry(() => call(`checkout?payment_id=${encodeURIComponent(paymentId)}`, { method: 'GET' }), error => TRANSIENT.has(error.code));
     // True only for a payable order (prepared pending, valid, not expired); otherwise shows the matching screen.
     function payable(value) {
+      if (!matchesOrder(value)) return false;
       if (showFinalStatus(value.status)) return false;
       if (!validCheckout(value)) return notice('결제 정보를 확인하지 못했어요', '잠시 후 다시 시도해 주세요. 문제가 계속되면 Twigly 앱에서 다시 시도해 주세요.', { retry: () => loadCheckout(), help: true, state: 'error' }), false;
       if (Date.parse(value.expires_at) <= env.now()) return showFinalStatus('expired'), false;
@@ -201,7 +215,7 @@
     }
     function checkoutError(error) {
       const code = error instanceof APIError ? error.code : 'UNKNOWN';
-      if (code === 'ORDER_NOT_FOUND') return notice('주문을 찾을 수 없어요', 'Twigly 앱에서 뽑기를 다시 시작해 주세요.', { state: 'not_found' });
+      if (code === 'ORDER_NOT_FOUND') return notice('주문을 찾을 수 없어요', 'Twigly 앱에서 구매를 다시 시작해 주세요.', { state: 'not_found' });
       if (code === 'INVALID_ARGUMENT') return invalidLink();
       if (code === 'PAYMENT_UNAVAILABLE') return notice('지금은 결제할 수 없어요', '결제 서비스를 준비하고 있어요. 잠시 후 다시 시도해 주세요.', { retry: () => loadCheckout(), state: 'unavailable' });
       // 409: this order is not prepared yet, or another purchase of the account is in progress. Never offer to pay here.
@@ -209,7 +223,7 @@
       return notice('결제 정보를 불러오지 못했어요', '네트워크 연결을 확인한 뒤 다시 시도해 주세요.', { retry: () => loadCheckout(), state: 'error' });
     }
     function invalidLink() {
-      return notice('결제 링크가 올바르지 않아요', '이 페이지는 Twigly 앱에서 결제를 시작했을 때 열려요. Twigly 앱에서 뽑기를 다시 시작해 주세요.', { state: 'invalid' });
+      return notice('결제 링크가 올바르지 않아요', '이 페이지는 Twigly 앱에서 결제를 시작했을 때 열려요. Twigly 앱에서 구매를 다시 시작해 주세요.', { state: 'invalid' });
     }
 
     // ---- Remembered buyer (localStorage) ----
@@ -279,7 +293,10 @@
       let fresh;
       try { fresh = await readCheckout(); } catch (error) { order = null; return checkoutError(error); }
       if (!payable(fresh)) { order = null; return; }
-      if (fresh.amount !== order.amount || fresh.currency !== order.currency) return loadCheckout();
+      if (['character_id', 'order_name', 'store_id', 'channel_key'].some(key => fresh[key] !== order[key])) {
+        order = null;
+        return notice('주문 정보가 변경됐어요', 'Twigly 앱에서 구매할 캐릭터를 다시 선택해 주세요.', { state: 'error' });
+      }
       order = fresh;
       let portOne;
       try { portOne = await loadSDK(); }
@@ -296,6 +313,8 @@
       // (the order may now be expired or settled), never left as it was.
       catch (error) { logException('PortOne requestPayment threw', error); return loadCheckout('결제창을 열지 못했어요. 잠시 후 다시 시도해 주세요.'); }
       if (response == null) { loading('결제창으로 이동하고 있어요.'); return; } // redirect flow
+      if (response.paymentId !== undefined && response.paymentId !== paymentId)
+        return completeError(new APIError('PAYMENT_MISMATCH', 409));
       if (response.code !== undefined && response.code !== null) {
         logPortOneFailure({ ...response, paymentId: response.paymentId ?? order.payment_id }, 'window');
         // Contract §5.3: call `complete` whatever the window reported. A failure report is usually
@@ -310,6 +329,7 @@
     async function settledDespiteFailure() {
       try {
         const value = await call('complete', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ payment_id: paymentId }) });
+        if (!matchesOrder(value)) return true;
         return value.status !== 'pending' && showFinalStatus(value.status);
       } catch { return false; } // 409 PAYMENT_NOT_COMPLETED / PAYMENT_FAILED expected here
     }
@@ -324,6 +344,7 @@
           () => call('complete', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ payment_id: paymentId }) }),
           error => TRANSIENT.has(error.code) || (reportedSuccess && error.code === 'PAYMENT_NOT_COMPLETED'));
       } catch (error) { return completeError(error); }
+      if (!matchesOrder(value)) return;
       if (showFinalStatus(value.status)) return;
       if (value.status === 'pending') return completeError(new APIError('PAYMENT_NOT_COMPLETED', 409));
       return notice('결제 상태를 확인하지 못했어요', 'Twigly 앱으로 돌아가 결제 상태를 확인해 주세요.', { retry: () => confirm(false), retryLabel: '다시 확인', help: true, state: 'error' });
@@ -334,7 +355,7 @@
         return notice('결제가 아직 확인되지 않았어요', '결제를 마쳤다면 잠시 후 다시 확인해 주세요. Twigly 앱에서도 결제 완료 여부를 확인할 수 있어요.', { retry: () => confirm(false), retryLabel: '다시 확인', state: 'not_completed' });
       if (code === 'PAYMENT_FAILED')
         return notice('결제가 완료되지 않았어요', '결제가 승인되지 않았어요. 결제된 금액은 없으며 다시 결제할 수 있어요.', { retry: () => loadCheckout(), retryLabel: '다시 결제하기', state: 'failed' });
-      if (code === 'ORDER_NOT_FOUND') return notice('주문을 찾을 수 없어요', 'Twigly 앱에서 뽑기를 다시 시작해 주세요.', { state: 'not_found' });
+      if (code === 'ORDER_NOT_FOUND') return notice('주문을 찾을 수 없어요', 'Twigly 앱에서 구매를 다시 시작해 주세요.', { state: 'not_found' });
       if (code === 'INVALID_ARGUMENT') return invalidLink();
       if (code === 'PAYMENT_MISMATCH' || code === 'PAYMENT_PARTIALLY_CANCELLED' || code === 'PAYMENT_EVENT_CONFLICT')
         return notice('결제 확인에 문제가 있어요', '결제 내용을 자동으로 확인하지 못했어요. 결제 내역이 있다면 문의해 주세요. 확인 후 안내해 드릴게요.', { help: true, state: 'mismatch' });
@@ -359,6 +380,8 @@
 
     const params = new URLSearchParams(env.search());
     const paymentId = params.get('payment_id') ?? '';
+    const hex = paymentId.slice(7).replaceAll('-', '');
+    const orderId = hex.replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, '$1-$2-$3-$4-$5');
     if (!PAYMENT_ID.test(paymentId)) return invalidLink();
     // Redirect return (mobile): PortOne appends paymentId and, on failure, code/message.
     const returned = params.has('paymentId') || params.has('code');
