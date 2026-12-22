@@ -107,7 +107,7 @@ CHECKS = {
                 lambda r: r["remaining"] == "15:00 남음" and r["remainingLabel"] == "남은 결제 가능 시간",
                 lambda r: r["remainingRole"] == "timer" and r["remainingLive"] == "off" and r["activeTimers"] == 1,
                 lambda r: r["title"] == "Windows 캐릭터 선택 구매" and r["titleAlign"] in ("left", "start") and not r["subtitle"],
-                lambda r: "결제 확인 즉시 선택한 캐릭터 지급" in r["summary"] and "뽑기권" not in r["summary"],
+                lambda r: all(x in r["summary"] for x in ("디지털 캐릭터 이용권(계정 귀속형)", "결제 즉시 Twigly 계정으로 지급", "결제일로부터 12개월", "무상으로 자동 연장")) and "뽑기권" not in r["summary"],
                 lambda r: "즉시 구매한 동물 위젯이" in r["footerDelivery"] and "뽑기권" not in r["footerDelivery"] and "캐릭터 1종" not in r["footerDelivery"], lambda r: r["buttonsDisabled"] == [True], lambda r: r["submitLabel"] == "1,900원 결제하기",
                 lambda r: r["calls"][0]["method"] == "GET" and r["calls"][0]["headers"] is None and r["calls"][0]["credentials"] == "omit",
                 lambda r: r["calls"][0]["path"] == f"checkout?payment_id={ID}", lambda r: r["focused"] == "pay-checkout-heading",
