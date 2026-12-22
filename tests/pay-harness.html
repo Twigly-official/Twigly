@@ -244,6 +244,7 @@
     footerToggle: !!document.getElementById('footer-business-toggle'),
     termsText: g('pay-terms').textContent, termsVisible: g('pay-terms').getClientRects().length > 0,
     links: [...document.querySelectorAll('#pay-checkout a.pay-consent-link')].map(a => a.getAttribute('href')),
+    docLinks: [...document.querySelectorAll('#pay-doc-links a')].map(a => [a.firstChild.textContent, a.getAttribute('href')]), docLinksVisible: !!document.getElementById('pay-doc-links') && document.getElementById('pay-doc-links').getClientRects().length > 0,
     radios: document.querySelectorAll('#pay-checkout input[type=radio]').length, hasOdds: !!g('pay-odds')
   });
   report(log);
