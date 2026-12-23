@@ -9,7 +9,7 @@ import http.server, json, os, subprocess, sys, threading, time
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BROWSERS = [r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe", r"C:\Program Files\Google\Chrome\Application\chrome.exe",
             "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge"]
-# Current payment_id: twigly- + order UUID without hyphens (39 chars). NHN KCP maps PortOne paymentId to oid (1~40 chars).
+# Current payment_id: twigly- + order UUID without hyphens (39 chars). KICC accepts a PortOne paymentId (1~40 chars).
 ID = "twigly-3f2b8c1e8a4d4c2b9f1e0123456789ab"
 ORDER_ID = "3f2b8c1e-8a4d-4c2b-9f1e-0123456789ab"
 LEGACY_ID = f"twigly-{ORDER_ID}"  # older form, still accepted by the page and the server
@@ -150,7 +150,7 @@ CHECKS = {
                      lambda r: r["payments"][0]["customer"] == {"fullName": "김테스트", "phoneNumber": "01012345678", "email": "buyer@example.com"},
                      lambda r: r["payments"][0]["redirectUrl"] == f"https://twigly-official.github.io/Twigly/pay/?payment_id={ID}",
                      lambda r: r["payments"][0]["redirectUrl"] == "https://twigly-official.github.io/Twigly/pay/?payment_id=twigly-3f2b8c1e8a4d4c2b9f1e0123456789ab",
-                     # PortOne paymentId becomes the NHN KCP oid: must be 1~40 chars.
+                     # KICC limit for the PortOne paymentId: must be 1~40 chars.
                      lambda r: 1 <= len(r["payments"][0]["paymentId"]) <= OID_MAX,
                      # Countdown stops while the payment window is open and stays stopped after completion.
                      lambda r: r["timersDuringPayment"] == 0 and r["activeTimers"] == 0],

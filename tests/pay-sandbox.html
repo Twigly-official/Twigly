@@ -16,7 +16,7 @@
 <body class="pay-body">
 <!-- Local-only sandbox (TW-WEB-PAY-SANDBOX-001). Not part of dist/, never deployed.
      Calls the REAL PortOne V2 browser SDK with a Store ID / channel key typed by the user, so a TEST channel
-     (NHN KCP) opens the real NHN KCP test payment window. Nothing is sent to the
+     (KICC) opens the real KICC test payment window. Nothing is sent to the
      Twigly server: no order, no `complete`, no draw ticket. No key or ID is stored in this file. -->
 <main id="main" class="pay-main"><div class="pay-wrap">
 <h1 class="pay-title">PortOne 테스트 채널 결제창 확인 (local only)</h1>
@@ -29,9 +29,9 @@
 <h2 id="sb-guide-h">사용 방법</h2>
 <ol class="sb-guide">
 <li>포트원 관리자 콘솔 → 결제 연동 → 채널 관리에서 <b>테스트</b> 탭을 선택해요.</li>
-<li>NHN KCP 테스트 채널이 없으면 추가해요. 결제 모듈은 V2(일반결제)로 선택해요.</li>
+<li>KICC 테스트 채널이 없으면 추가해요. 결제 모듈은 V2(일반결제)로 선택해요.</li>
 <li>콘솔의 <b>Store ID</b>(<code>store-</code>로 시작)와 그 테스트 채널의 <b>채널 키</b>(<code>channel-key-</code>로 시작)를 아래에 붙여 넣어요.</li>
-<li>"테스트 결제창 열기"를 누르면 실제 NHN KCP 테스트 결제창이 떠요. 결과·오류 코드는 아래 "결과"에 그대로 표시돼요.</li>
+<li>"테스트 결제창 열기"를 누르면 실제 KICC 테스트 결제창이 떠요. 결과·오류 코드는 아래 "결과"에 그대로 표시돼요.</li>
 </ol>
 </section>
 
@@ -51,7 +51,7 @@
   <option value="TOSSPAY">TOSSPAY</option><option value="SAMSUNGPAY">SAMSUNGPAY</option><option value="PAYCO">PAYCO</option></select></div>
 <div class="sb-row"><label for="sb-window">PC 창 유형 (windowType.pc)</label><select id="sb-window">
   <option value="" selected>지정 안 함 — dist/pay 와 동일 (PG 기본값)</option><option value="IFRAME">IFRAME</option><option value="POPUP">POPUP</option></select></div>
-<fieldset class="pay-buyer"><legend>구매자 정보 (NHN KCP 테스트용 더미값)</legend>
+<fieldset class="pay-buyer"><legend>구매자 정보 (KICC 테스트용 더미값)</legend>
 <div class="sb-row"><label for="sb-name">이름</label><input id="sb-name" type="text" value="홍길동"></div>
 <div class="sb-row"><label for="sb-phone">휴대폰 번호 (숫자만)</label><input id="sb-phone" type="tel" value="01012345678"></div>
 <div class="sb-row"><label for="sb-email">이메일</label><input id="sb-email" type="email" value="buyer@example.com"></div>
@@ -126,9 +126,9 @@
     if (!channelKey.startsWith('channel-key-')) warn.push('채널 키가 channel-key- 로 시작하지 않아요.');
     if (f.remember.checked) try { storage()?.setItem(SAVE_KEY, JSON.stringify({ storeId, channelKey })); } catch { /* ignore */ }
 
-    // NHN KCP rejects an oid longer than 40 chars; sbx- + 32 hex = 36 (same shape as the server's twigly- + 32 hex = 39).
+    // KICC does not accept a paymentId longer than 40 chars; sbx- + 32 hex = 36 (same shape as the server's twigly- + 32 hex = 39).
     const paymentId = `sbx-${uuid().replace(/-/g, '').toLowerCase()}`;
-    if (paymentId.length > 40) return formError(`paymentId가 ${paymentId.length}자예요 (NHN KCP 제한 40자).`);
+    if (paymentId.length > 40) return formError(`paymentId가 ${paymentId.length}자예요 (KICC 제한 40자).`);
     // Same structure as dist/pay/pay.js (storeId, channelKey, paymentId, orderName, totalAmount, currency, payMethod, customer, redirectUrl).
     const request = {
       storeId, channelKey, paymentId, orderName: 'Twigly 동물 위젯 치즈냥', totalAmount: amount, currency: 'KRW',
@@ -139,7 +139,7 @@
     if (f.method.value === 'EASY_PAY' && f.provider.value) request.easyPay = { easyPayProvider: f.provider.value };
     if (f.window.value) request.windowType = { pc: f.window.value };
     show(f.request, { ...request, channelKey: mask(channelKey), _paymentIdLength: `${paymentId.length}자 (제한 1~40)`, ...(warn.length ? { _warnings: warn } : {}) });
-    f.idInfo.textContent = `paymentId: ${paymentId} (${paymentId.length}자, NHN KCP oid 제한 1~40자)`;
+    f.idInfo.textContent = `paymentId: ${paymentId} (${paymentId.length}자, KICC 제한 1~40자)`;
     show(f.result, '결제창을 여는 중…');
 
     f.submit.disabled = true;

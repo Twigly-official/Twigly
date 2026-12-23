@@ -68,7 +68,7 @@ test('checkout uses the server order and supports the separately deployed paymen
   assert.doesNotMatch(pay,/value\.character_id/);
   return;
  }
- assert.match(checkout,/포트원·NHN KCP/);
+ assert.match(checkout,/포트원·KICC/);
  assert.doesNotMatch(checkout,/뽑|확률|가챠|랜덤|무작위|영구\s*소장|KG이니시스/);
  const names=vm.runInNewContext(pay.match(/const characters = (\[[^;]+\]);/)[1]);
  assert.equal(names.length,26);
