@@ -11,7 +11,7 @@
 <script>
 'use strict';
 (async () => {
-  // Current payment_id: twigly- + order UUID without hyphens (39 chars, NHN KCP oid limit 40). LEGACY_ID: older twigly-<uuid>, still accepted.
+  // Current payment_id: twigly- + order UUID without hyphens (39 chars, KICC paymentId limit 40). LEGACY_ID: older twigly-<uuid>, still accepted.
   const ID = 'twigly-3f2b8c1e8a4d4c2b9f1e0123456789ab';
   const ORDER_ID = '3f2b8c1e-8a4d-4c2b-9f1e-0123456789ab';
   const LEGACY_ID = `twigly-${ORDER_ID}`;

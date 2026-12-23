@@ -11,3 +11,4 @@ artifacts/
 *.key
 *.p12
 AuthConfiguration.plist
+*.local.json

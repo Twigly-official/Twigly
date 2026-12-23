@@ -1,6 +1,6 @@
 'use strict';
 // Twigly payment page. The Windows app opens /pay/?payment_id=twigly-<32 lowercase hex> in the system browser
-// (order UUID without hyphens, 39 chars: NHN KCP limits the order id to 40). The legacy twigly-<uuid> form is still accepted.
+// (order UUID without hyphens, 39 chars: KICC limits the order id to 40). The legacy twigly-<uuid> form is still accepted.
 // Amount, store and channel always come from the server checkout response. The browser result of
 // the payment window is never trusted: success is shown only after the server's `complete` call.
 (() => {
