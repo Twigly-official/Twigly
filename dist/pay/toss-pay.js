@@ -1,4 +1,6 @@
-const API = 'https://ygovjotfqiawjidbvsya.supabase.co/functions/v1/twigly-api/v1/payments/tosspay/';
+const localTest = location.origin === 'http://127.0.0.1:4173' && location.pathname === '/pay/';
+const API = (localTest ? 'http://127.0.0.1:8790' : 'https://ygovjotfqiawjidbvsya.supabase.co')
+  + '/functions/v1/twigly-api/v1/payments/tosspay/';
 const SESSION = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const ORDER = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const NOTICES = {
@@ -101,8 +103,9 @@ async function start() {
   }
 }
 
-document.title = '동물 위젯 뽑기 — Twigly';
-document.querySelector('.pay-title').textContent = '동물 위젯 뽑기';
+const title = localTest ? '동물 위젯 뽑기 (토스페이 TEST)' : '동물 위젯 뽑기';
+document.title = title + ' — Twigly';
+document.querySelector('.pay-title').textContent = title;
 document.querySelector('.pay-item-desc').textContent = '결제 확인 즉시 뽑기 1회가 진행돼요.';
 document.querySelector('.pay-summary div:last-child dd').textContent = '결제 확인 즉시 뽑기 1회';
 document.querySelector('.pay-buyer').remove();
