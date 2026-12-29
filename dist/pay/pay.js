@@ -4,6 +4,13 @@
 // Amount, store and channel always come from the server checkout response. The browser result of
 // the payment window is never trusted: success is shown only after the server's `complete` call.
 (() => {
+  // A Toss Pay session must never reach the legacy checkout or its external SDK.
+  if (new URLSearchParams(window.location.search).has('toss_session')) {
+    import('./toss-pay.js?v=1').catch(() => {
+      document.getElementById('pay-loading-text').textContent = '결제 페이지를 열지 못했어요. 잠시 후 다시 시도해 주세요.';
+    });
+    return;
+  }
   const API = 'https://ygovjotfqiawjidbvsya.supabase.co/functions/v1/twigly-api/v1/payments/portone/';
   const SDK_URL = 'https://cdn.portone.io/v2/browser-sdk.js';
   const PAYMENT_ID = /^twigly-(?:[0-9a-f]{32}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/;

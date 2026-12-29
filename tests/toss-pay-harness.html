@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><base href="../dist/pay/"></head><body>
+<script>
+'use strict';
+(async () => {
+  const scenario = new URLSearchParams(location.search).get('s');
+  const session = '08ccf8b3-d580-4dc3-a30d-36163a314195';
+  const calls = [];
+  const check = (condition, message) => { if (!condition) throw new Error(message); };
+  const wait = () => new Promise(resolve => setTimeout(resolve, 100));
+  const id = name => document.getElementById(name);
+  const report = value => navigator.sendBeacon('/__pay_result', JSON.stringify({ scenario, ...value }));
+  try {
+    const markup = await (await fetch('index.html')).text();
+    const page = new DOMParser().parseFromString(markup, 'text/html');
+    for (const link of page.querySelectorAll('link[rel=stylesheet]')) document.head.append(link);
+    document.body.className = 'pay-body';
+    document.body.replaceChildren(...page.body.children);
+    let query = '?toss_session=' + session;
+    if (scenario === 'toss-invalid') query += '&payment_id=bad';
+    if (scenario === 'toss-return' || scenario === 'toss-pending') query += '&result=return';
+    if (scenario === 'toss-cancel') query += '&result=cancel';
+    history.replaceState(null, '', location.pathname + query);
+    window.fetch = async (url, options) => {
+      calls.push({ url, options });
+      const order = {
+        order_id: '0f0e0d0c-0b0a-4909-8807-060504030201', amount: 1900, currency: 'KRW',
+        order_name: '동물 위젯 뽑기 1회', expires_at: new Date(Date.now() + 900000).toISOString(),
+        status: scenario === 'toss-return' ? 'fulfilled' : 'pending'
+      };
+      if (scenario === 'toss-amount') order.amount = 1;
+      if (scenario === 'toss-expiry') order.expires_at = new Date(Date.now() - 1000).toISOString();
+      if (scenario === 'toss-refund') order.status = 'refund_required';
+      return Response.json(url.endsWith('/start') ? { checkout_url: 'https://invalid.example/' } : order);
+    };
+    const script = document.createElement('script');
+    script.src = 'pay.js';
+    document.body.append(script);
+    // Wait for the dynamically imported checkout module and the mocked fetch to settle.
+    for (let attempt = 0; attempt < 50 && !id('pay-loading').hidden; attempt += 1) await wait();
+    check(id('pay-loading').hidden, 'checkout timeout');
+    check(!window.PortOne && !document.querySelector('script[src*="portone"]'), 'unexpected SDK');
+    if (scenario === 'toss-invalid') {
+      check(calls.length === 0 && !id('pay-notice').hidden, 'invalid session');
+    } else {
+      check(calls.length === 1 && calls[0].url.endsWith('/tosspay/checkout?session_id=' + session), 'checkout request');
+      if (scenario === 'toss-consent') {
+        check(!id('pay-checkout').hidden && !id('pay-name') && !id('pay-consent-privacy'), 'buyer fields');
+        check(id('pay-terms').textContent.includes('뽑기 결과'), 'notice');
+        const button = id('pay-submit');
+        check(button.disabled, 'initial consent');
+        id('pay-consent-purchase').click();
+        button.click();
+        check(button.disabled && calls.length === 1, 'partial consent');
+        id('pay-consent-terms').click();
+        check(!button.disabled, 'consent');
+        button.click();
+        button.click();
+        for (let attempt = 0; attempt < 50 && id('pay-notice').hidden; attempt += 1) await wait();
+        check(calls.length === 2 && calls[1].url.endsWith('/tosspay/start'), 'start request');
+        check(calls[1].options.method === 'POST' && calls[1].options.body === JSON.stringify({ session_id: session }), 'start body');
+        check(!id('pay-notice').hidden && id('pay-notice-title').textContent === '결제창을 열지 못했어요', 'blocked URL');
+      } else {
+        const expected = {
+          'toss-return': '결제가 완료됐어요', 'toss-pending': '결제를 확인하고 있어요', 'toss-cancel': '결제가 취소됐어요',
+          'toss-amount': '결제 정보를 확인하지 못했어요', 'toss-expiry': '주문 시간이 지났어요', 'toss-refund': '자동으로 전액 환불될 예정이에요'
+        };
+        check(!id('pay-notice').hidden && id('pay-notice-title').textContent === expected[scenario], 'result');
+      }
+    }
+    report({ ok: true });
+  } catch (error) {
+    report({ harnessError: error.message });
+  }
+})();
+</script>
+</body></html>
