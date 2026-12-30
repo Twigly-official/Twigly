@@ -17,6 +17,9 @@ const result = params.get('result');
 const submit = $('pay-submit');
 const consent = [$('pay-consent-purchase'), $('pay-consent-terms')];
 const all = $('pay-consent-all');
+const purchaseTerms = $('pay-terms').textContent;
+const delivery = document.querySelector('.footer-service-terms dd');
+const purchaseDelivery = delivery.textContent;
 let expiresAt;
 let timer;
 let busy = false;
@@ -46,6 +49,18 @@ async function request(path, body) {
   return response.json();
 }
 
+// The session lookup alone identifies the product. Older draw orders omit both character fields.
+function isSelectedPurchase(order) {
+  if (!Object.hasOwn(order, 'character_id') && !Object.hasOwn(order, 'character_name')) {
+    if (order.order_name !== '동물 위젯 뽑기 1회') throw new Error('order');
+    return false;
+  }
+  const { character_id: id, character_name: name } = order;
+  if (!Number.isInteger(id) || id < 0 || id > 25 || typeof name !== 'string' || !name.trim()
+      || name.trim() !== name || order.order_name !== '동물 위젯 ' + name) throw new Error('order');
+  return true;
+}
+
 function updateConsent() {
   all.checked = consent.every(box => box.checked);
   submit.disabled = busy || !all.checked || Date.now() >= expiresAt;
@@ -67,7 +82,15 @@ async function checkout() {
     const order = await request('checkout?session_id=' + session);
     expiresAt = Date.parse(order.expires_at);
     if (!ORDER.test(order.order_id) || order.amount !== 1900 || order.currency !== 'KRW'
-        || order.order_name !== '동물 위젯 뽑기 1회' || !Number.isFinite(expiresAt)) throw new Error('order');
+        || !Number.isFinite(expiresAt)) throw new Error('order');
+    const selected = isSelectedPurchase(order);
+    const title = (selected ? '동물 위젯 구매' : '동물 위젯 뽑기') + (localTest ? ' (토스페이 TEST)' : '');
+    document.title = title + ' — Twigly';
+    document.querySelector('.pay-title').textContent = title;
+    delivery.textContent = selected ? purchaseDelivery : '결제 확인 즉시 뽑기 1회가 진행되고 동물 위젯이 계정에 반영됩니다.';
+    if (selected && order.status === 'fulfilled') {
+      return notice('결제가 완료됐어요', order.character_name + ' 위젯을 계정에 지급했어요. Twigly 앱에서 확인해 주세요.');
+    }
     if (Object.hasOwn(NOTICES, order.status)) return notice(...NOTICES[order.status]);
     if (order.status !== 'pending') throw new Error('status');
     if (result === 'return') {
@@ -75,7 +98,14 @@ async function checkout() {
     }
     if (result === 'cancel') return notice('결제가 취소됐어요', 'Twigly 앱에서 주문 상태를 확인해 주세요.');
     if (Date.now() >= expiresAt) return notice(...NOTICES.expired);
-    $('pay-order-name').textContent = order.order_name;
+    $('pay-order-name').textContent = selected ? order.order_name + ' (ID ' + order.character_id + ')' : order.order_name;
+    document.querySelector('.pay-item-desc').textContent = selected
+      ? 'Windows 앱에서 선택한 캐릭터가 맞는지 확인해 주세요.' : '결제 확인 즉시 뽑기 1회가 진행돼요.';
+    document.querySelector('.pay-summary div:last-child dd').textContent = selected
+      ? '결제 확인 즉시 선택한 캐릭터 지급' : '결제 확인 즉시 뽑기 1회';
+    $('pay-terms').textContent = selected
+      ? order.order_name + ' 1,900원입니다. ' + purchaseTerms + ' 위 내용을 확인했으며 결제에 동의합니다.'
+      : drawTerms;
     $('pay-amount').textContent = '1,900원';
     consent.forEach(box => { box.checked = false; });
     busy = false;
@@ -103,16 +133,10 @@ async function start() {
   }
 }
 
-const title = localTest ? '동물 위젯 뽑기 (토스페이 TEST)' : '동물 위젯 뽑기';
-document.title = title + ' — Twigly';
-document.querySelector('.pay-title').textContent = title;
-document.querySelector('.pay-item-desc').textContent = '결제 확인 즉시 뽑기 1회가 진행돼요.';
-document.querySelector('.pay-summary div:last-child dd').textContent = '결제 확인 즉시 뽑기 1회';
 document.querySelector('.pay-buyer').remove();
 $('pay-consent-privacy').closest('li').remove();
 document.querySelector('.pay-secure').textContent = '토스페이로 결제해요.';
-document.querySelector('.footer-service-terms dd').textContent = '결제 확인 즉시 뽑기 1회가 진행되고 동물 위젯이 계정에 반영됩니다.';
-$('pay-terms').textContent = '동물 위젯 뽑기 1회 1,900원입니다. 결제가 완료되면 즉시 뽑기 1회가 진행되며, 디지털 콘텐츠 제공이 시작된 것으로 보아 이후 단순 변심 및 뽑기 결과에 따른 청약철회(환불)가 제한될 수 있습니다. 결제 후 동물 위젯이 지급되지 않았거나 중복 결제·결제 오류가 있는 경우에는 환불을 요청할 수 있으며, 지급할 수 없는 결제(결제 전 탈퇴, 모든 위젯 보유 등)는 결제 금액 전액이 자동으로 환불됩니다. 위 내용을 확인했으며 결제에 동의합니다.';
+const drawTerms = '동물 위젯 뽑기 1회 1,900원입니다. 결제가 완료되면 즉시 뽑기 1회가 진행되며, 디지털 콘텐츠 제공이 시작된 것으로 보아 이후 단순 변심 및 뽑기 결과에 따른 청약철회(환불)가 제한될 수 있습니다. 결제 후 동물 위젯이 지급되지 않았거나 중복 결제·결제 오류가 있는 경우에는 환불을 요청할 수 있으며, 지급할 수 없는 결제(결제 전 탈퇴, 모든 위젯 보유 등)는 결제 금액 전액이 자동으로 환불됩니다. 위 내용을 확인했으며 결제에 동의합니다.';
 submit.textContent = '토스페이로 1,900원 결제하기';
 all.addEventListener('change', () => {
   consent.forEach(box => { box.checked = all.checked; });

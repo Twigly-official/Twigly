@@ -4,6 +4,7 @@
 'use strict';
 (async () => {
   const scenario = new URLSearchParams(location.search).get('s');
+  const selected = scenario.startsWith('toss-selected-');
   const session = '08ccf8b3-d580-4dc3-a30d-36163a314195';
   const calls = [];
   const check = (condition, message) => { if (!condition) throw new Error(message); };
@@ -20,6 +21,8 @@
     if (scenario === 'toss-invalid') query += '&payment_id=bad';
     if (scenario === 'toss-return' || scenario === 'toss-pending') query += '&result=return';
     if (scenario === 'toss-cancel') query += '&result=cancel';
+    if (selected) query += '&character_id=1&character_name=ignored';
+    if (scenario === 'toss-selected-return') query += '&result=return';
     history.replaceState(null, '', location.pathname + query);
     window.fetch = async (url, options) => {
       calls.push({ url, options });
@@ -31,6 +34,17 @@
       if (scenario === 'toss-amount') order.amount = 1;
       if (scenario === 'toss-expiry') order.expires_at = new Date(Date.now() - 1000).toISOString();
       if (scenario === 'toss-refund') order.status = 'refund_required';
+      if (selected) {
+        Object.assign(order, { character_id: 0, character_name: '치즈냥', order_name: '동물 위젯 치즈냥' });
+        if (scenario === 'toss-selected-return') {
+          Object.assign(order, { character_id: 25, character_name: '북극곰', order_name: '동물 위젯 북극곰', status: 'fulfilled' });
+        }
+        if (scenario === 'toss-selected-missing') delete order.character_id;
+        if (scenario === 'toss-selected-range') order.character_id = 26;
+        if (scenario === 'toss-selected-mismatch') order.order_name = '동물 위젯 네이비냥';
+        if (scenario === 'toss-selected-invalid-name') order.character_name = '';
+        if (scenario === 'toss-selected-refund') order.status = 'refund_required';
+      }
       return Response.json(url.endsWith('/start') ? { checkout_url: 'https://invalid.example/' } : order);
     };
     const script = document.createElement('script');
@@ -44,9 +58,17 @@
       check(calls.length === 0 && !id('pay-notice').hidden, 'invalid session');
     } else {
       check(calls.length === 1 && calls[0].url.endsWith('/tosspay/checkout?session_id=' + session), 'checkout request');
-      if (scenario === 'toss-consent') {
+      if (scenario === 'toss-consent' || scenario === 'toss-selected-consent') {
         check(!id('pay-checkout').hidden && !id('pay-name') && !id('pay-consent-privacy'), 'buyer fields');
-        check(id('pay-terms').textContent.includes('뽑기 결과'), 'notice');
+        const terms = id('pay-terms').textContent;
+        if (selected) {
+          check(id('pay-order-name').textContent === '동물 위젯 치즈냥 (ID 0)', 'verified character');
+          check(id('pay-amount').textContent === '1,900원' && terms.includes('동물 위젯 치즈냥 1,900원'), 'price');
+          check(terms.includes('선택한 캐릭터가 지급') && terms.includes('전액이 자동으로 환불') && !terms.includes('뽑기'), 'purchase terms');
+          check(document.querySelector('.pay-summary').textContent.includes('선택한 캐릭터 지급'), 'delivery');
+        } else {
+          check(terms.includes('뽑기 결과') && id('pay-order-name').textContent === '동물 위젯 뽑기 1회', 'draw terms');
+        }
         const button = id('pay-submit');
         check(button.disabled, 'initial consent');
         id('pay-consent-purchase').click();
@@ -63,9 +85,15 @@
       } else {
         const expected = {
           'toss-return': '결제가 완료됐어요', 'toss-pending': '결제를 확인하고 있어요', 'toss-cancel': '결제가 취소됐어요',
-          'toss-amount': '결제 정보를 확인하지 못했어요', 'toss-expiry': '주문 시간이 지났어요', 'toss-refund': '자동으로 전액 환불될 예정이에요'
+          'toss-amount': '결제 정보를 확인하지 못했어요', 'toss-expiry': '주문 시간이 지났어요', 'toss-refund': '자동으로 전액 환불될 예정이에요',
+          'toss-selected-return': '결제가 완료됐어요', 'toss-selected-refund': '자동으로 전액 환불될 예정이에요',
+          'toss-selected-missing': '결제 정보를 확인하지 못했어요', 'toss-selected-range': '결제 정보를 확인하지 못했어요',
+          'toss-selected-mismatch': '결제 정보를 확인하지 못했어요', 'toss-selected-invalid-name': '결제 정보를 확인하지 못했어요'
         };
         check(!id('pay-notice').hidden && id('pay-notice-title').textContent === expected[scenario], 'result');
+        if (scenario === 'toss-selected-return') {
+          check(id('pay-notice-text').textContent.includes('북극곰') && !id('pay-notice-text').textContent.includes('뽑기'), 'purchase result');
+        }
       }
     }
     report({ ok: true });
