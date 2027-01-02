@@ -256,6 +256,14 @@ CHECKS = {
 }
 
 
+for name in ("consent", "invalid", "return", "pending", "cancel", "expiry", "amount", "refund",
+             "selected-consent", "selected-return", "selected-missing", "selected-range",
+             "selected-mismatch", "selected-invalid-name", "selected-refund", "offline", "selected-later",
+             "selected-later-refund", "selected-later-cancelled", "selected-cancelled",
+             "cancel-later", "cancel-paid"):
+    CHECKS["toss-" + name] = [lambda result: result.get("ok") is True]
+
+
 class Handler(http.server.SimpleHTTPRequestHandler):
     results = {}
 
@@ -285,7 +293,8 @@ def main():
     failures = 0
     try:
         for name, checks in CHECKS.items():
-            url = f"http://127.0.0.1:{port}/tests/pay-harness.html?s={name}"
+            harness = "toss-pay-harness" if name.startswith("toss-") else "pay-harness"
+            url = f"http://127.0.0.1:{port}/tests/{harness}.html?s={name}"
             # --screenshot makes headless exit after the virtual time budget; the page POSTs its result back.
             subprocess.run([browser, "--headless=new", "--disable-gpu", "--no-first-run", "--hide-scrollbars", "--virtual-time-budget=10000",
                             "--window-size=900,1600", f"--user-data-dir={os.path.join(shots, 'profile-' + name)}",
