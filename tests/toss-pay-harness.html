@@ -6,9 +6,13 @@
   const scenario = new URLSearchParams(location.search).get('s');
   const selected = scenario.startsWith('toss-selected-');
   const session = '08ccf8b3-d580-4dc3-a30d-36163a314195';
+  // Back from Toss Pay while the order is still pending: the page reads it again until it settles or a minute passes.
+  const waiting = ['toss-pending', 'toss-offline', 'toss-selected-later', 'toss-selected-later-refund', 'toss-selected-later-cancelled'].includes(scenario);
   const calls = [];
+  const titles = [];
   const check = (condition, message) => { if (!condition) throw new Error(message); };
-  const wait = () => new Promise(resolve => setTimeout(resolve, 100));
+  const realTimeout = window.setTimeout.bind(window);
+  const wait = () => new Promise(resolve => realTimeout(resolve, 100));
   const id = name => document.getElementById(name);
   const report = value => navigator.sendBeacon('/__pay_result', JSON.stringify({ scenario, ...value }));
   try {
@@ -19,13 +23,28 @@
     document.body.replaceChildren(...page.body.children);
     let query = '?toss_session=' + session;
     if (scenario === 'toss-invalid') query += '&payment_id=bad';
-    if (scenario === 'toss-return' || scenario === 'toss-pending') query += '&result=return';
-    if (scenario === 'toss-cancel') query += '&result=cancel';
+    if (waiting || scenario === 'toss-return') query += '&result=return';
+    if (scenario === 'toss-cancel' || scenario === 'toss-selected-cancelled') query += '&result=cancel';
     if (selected) query += '&character_id=1&character_name=ignored';
     if (scenario === 'toss-selected-return') query += '&result=return';
     history.replaceState(null, '', location.pathname + query);
+    if (waiting) {
+      // Only the page's clock runs faster.
+      const start = Date.now();
+      const now = Date.now.bind(Date);
+      Date.now = () => start + (now() - start) * 40;
+      window.setTimeout = (run, delay, ...args) => realTimeout(run, delay / 40, ...args);
+    }
+    const seen = () => {
+      const text = document.querySelector('main').innerText;
+      if (/KICC|포트원|PortOne|결제자|\(ID|테스트|출금/.test(text)) titles.push('FORBIDDEN');
+      if (!id('pay-notice').hidden && titles.at(-1) !== id('pay-notice-title').textContent) titles.push(id('pay-notice-title').textContent);
+    };
+    new MutationObserver(seen).observe(document.querySelector('main'), { subtree: true, childList: true, attributes: true, characterData: true });
+    seen();
     window.fetch = async (url, options) => {
       calls.push({ url, options });
+      if (scenario === 'toss-offline' && calls.length > 1) throw new TypeError('offline');
       const order = {
         order_id: '0f0e0d0c-0b0a-4909-8807-060504030201', amount: 1900, currency: 'KRW',
         order_name: '동물 위젯 뽑기 1회', expires_at: new Date(Date.now() + 900000).toISOString(),
@@ -44,6 +63,10 @@
         if (scenario === 'toss-selected-mismatch') order.order_name = '동물 위젯 네이비냥';
         if (scenario === 'toss-selected-invalid-name') order.character_name = '';
         if (scenario === 'toss-selected-refund') order.status = 'refund_required';
+        if (scenario === 'toss-selected-cancelled') order.status = 'expired';
+        if (waiting && calls.length > 2) {
+          order.status = { 'toss-selected-later': 'fulfilled', 'toss-selected-later-refund': 'refund_required' }[scenario] ?? 'expired';
+        }
       }
       return Response.json(url.endsWith('/start') ? { checkout_url: 'https://invalid.example/' } : order);
     };
@@ -54,7 +77,25 @@
     for (let attempt = 0; attempt < 50 && !id('pay-loading').hidden; attempt += 1) await wait();
     check(id('pay-loading').hidden, 'checkout timeout');
     check(!window.PortOne && !document.querySelector('script[src*="portone"]'), 'unexpected SDK');
-    if (scenario === 'toss-invalid') {
+    if (waiting) {
+      check(titles[0] === '결제를 확인하고 있어요' && id('pay-notice').querySelector('.pay-spinner') && id('pay-retry').hidden, 'waiting screen');
+      for (let attempt = 0; attempt < 60 && titles.length < 2; attempt += 1) await wait();
+      const final = {
+        'toss-selected-later': '결제가 완료됐어요', 'toss-selected-later-refund': '자동으로 전액 환불될 예정이에요',
+        'toss-selected-later-cancelled': '주문 시간이 지났어요'
+      }[scenario] ?? '아직 결제 결과를 확인하지 못했어요';
+      check(titles.length === 2 && titles[1] === final, 'final screen ' + titles.join('|'));
+      check(!id('pay-notice').querySelector('.pay-spinner'), 'spinner left');
+      check(calls.every(call => call.url.includes('/tosspay/checkout?session_id=')), 'only reads');
+      if (scenario === 'toss-pending') check(calls.length > 10 && calls.length <= 32, 'number of reads ' + calls.length);
+      if (scenario === 'toss-offline') check(calls.length === 4, 'offline reads');
+      if (scenario === 'toss-selected-later') check(id('pay-notice-text').textContent.includes('치즈냥 위젯을 계정에 지급했어요'), 'granted widget');
+      const stopped = final === '아직 결제 결과를 확인하지 못했어요';
+      check(id('pay-retry').hidden === !stopped && (!stopped || id('pay-retry').textContent === '다시 확인'), 'check again');
+      const before = calls.length;
+      await wait(); await wait();
+      check(calls.length === before, 'stopped reading');
+    } else if (scenario === 'toss-invalid') {
       check(calls.length === 0 && !id('pay-notice').hidden, 'invalid session');
     } else {
       check(calls.length === 1 && calls[0].url.endsWith('/tosspay/checkout?session_id=' + session), 'checkout request');
@@ -62,10 +103,17 @@
         check(!id('pay-checkout').hidden && !id('pay-name') && !id('pay-consent-privacy'), 'buyer fields');
         const terms = id('pay-terms').textContent;
         if (selected) {
-          check(id('pay-order-name').textContent === '동물 위젯 치즈냥 (ID 0)', 'verified character');
+          check(id('pay-order-name').textContent === '치즈냥' && document.querySelector('.pay-title').textContent === '캐릭터 구매', 'verified character');
+          for (let attempt = 0; attempt < 50 && !document.querySelector('.pay-item-photo')?.naturalWidth; attempt += 1) await wait();
+          const photo = document.querySelector('.pay-item-photo');
+          check(photo?.src.includes('/assets/native-photo-00.png') && photo.naturalWidth > 0 && !document.querySelector('.pay-item-icon'), 'photo');
+          check(id('pay-remaining').textContent.startsWith('1'), 'remaining time');
           check(id('pay-amount').textContent === '1,900원' && terms.includes('동물 위젯 치즈냥 1,900원'), 'price');
           check(terms.includes('선택한 캐릭터가 지급') && terms.includes('전액이 자동으로 환불') && !terms.includes('뽑기'), 'purchase terms');
-          check(document.querySelector('.pay-summary').textContent.includes('선택한 캐릭터 지급'), 'delivery');
+          const rows = [...document.querySelectorAll('.pay-summary>div')].map(row => row.querySelector('dt').textContent).join();
+          check(rows === '상품명,결제수단,최종 결제 금액,남은 결제 가능 시간', 'summary ' + rows);
+          const summary = document.querySelector('.pay-summary').textContent;
+          check(summary.includes('Twigly 동물 위젯 치즈냥') && summary.includes('토스페이'), 'product and method');
         } else {
           check(terms.includes('뽑기 결과') && id('pay-order-name').textContent === '동물 위젯 뽑기 1회', 'draw terms');
         }
@@ -84,7 +132,7 @@
         check(!id('pay-notice').hidden && id('pay-notice-title').textContent === '결제창을 열지 못했어요', 'blocked URL');
       } else {
         const expected = {
-          'toss-return': '결제가 완료됐어요', 'toss-pending': '결제를 확인하고 있어요', 'toss-cancel': '결제가 취소됐어요',
+          'toss-return': '결제가 완료됐어요', 'toss-cancel': '결제가 취소됐어요', 'toss-selected-cancelled': '결제가 취소됐어요',
           'toss-amount': '결제 정보를 확인하지 못했어요', 'toss-expiry': '주문 시간이 지났어요', 'toss-refund': '자동으로 전액 환불될 예정이에요',
           'toss-selected-return': '결제가 완료됐어요', 'toss-selected-refund': '자동으로 전액 환불될 예정이에요',
           'toss-selected-missing': '결제 정보를 확인하지 못했어요', 'toss-selected-range': '결제 정보를 확인하지 못했어요',
@@ -96,6 +144,7 @@
         }
       }
     }
+    check(!titles.includes('FORBIDDEN'), 'words of the other payment method were visible');
     report({ ok: true });
   } catch (error) {
     report({ harnessError: error.message });

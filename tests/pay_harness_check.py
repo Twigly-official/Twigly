@@ -258,7 +258,8 @@ CHECKS = {
 
 for name in ("consent", "invalid", "return", "pending", "cancel", "expiry", "amount", "refund",
              "selected-consent", "selected-return", "selected-missing", "selected-range",
-             "selected-mismatch", "selected-invalid-name", "selected-refund"):
+             "selected-mismatch", "selected-invalid-name", "selected-refund", "offline", "selected-later",
+             "selected-later-refund", "selected-later-cancelled", "selected-cancelled"):
     CHECKS["toss-" + name] = [lambda result: result.get("ok") is True]
 
 

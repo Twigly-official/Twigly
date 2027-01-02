@@ -26,7 +26,7 @@ const API = '${project}/functions/v1/twigly-api/v1/payments/tosspay/';
   );
   if (!hosted.includes("location.origin !== '" + origin + "'")) throw new Error('Missing TEST host guard.');
   const html = read('pay/index.html')
-    .replace('<script src="pay.js?v=15" defer></script>', '<script src="toss-pay.js" type="module"></script>')
+    .replace(/<script src="pay\.js\?v=\d+" defer><\/script>/, '<script src="toss-pay.js" type="module"></script>')
     // The isolated checkout has no site navigation. Policy links point to the published documents.
     .replace(/href="\.\.\/(?=policies\.html|#faq|")/g, 'href="https://twigly-official.github.io/Twigly/')
     .replace(/<section class="footer-business[\s\S]*?<\/section>/, '');
@@ -39,6 +39,8 @@ const API = '${project}/functions/v1/twigly-api/v1/payments/tosspay/';
     fs.mkdirSync(path.dirname(destination), { recursive: true });
     fs.copyFileSync(path.join(root, file), destination);
   }
+  for (const file of fs.readdirSync(path.join(root, 'assets')).filter(name => /^native-photo-\d\d\.png$/.test(name)))
+    fs.copyFileSync(path.join(root, 'assets', file), path.join(site, 'assets', file));
   fs.writeFileSync(path.join(site, 'pay/index.html'), html);
   fs.writeFileSync(path.join(site, 'pay/toss-pay.js'), hosted);
 }
