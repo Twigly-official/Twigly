@@ -6,7 +6,7 @@
 (() => {
   // A Toss Pay session must never reach the legacy checkout or its external SDK.
   if (new URLSearchParams(window.location.search).has('toss_session')) {
-    import('./toss-pay.js?v=4').catch(() => {
+    import('./toss-pay.js?v=5').catch(() => {
       document.getElementById('pay-loading-text').textContent = '결제 페이지를 열지 못했어요. 잠시 후 다시 시도해 주세요.';
     });
     return;
