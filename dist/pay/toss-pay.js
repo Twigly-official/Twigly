@@ -200,7 +200,7 @@ async function start() {
 
 document.querySelector('.pay-buyer').remove();
 $('pay-consent-privacy').closest('li').remove();
-document.querySelector('.pay-secure').textContent = '토스페이로 결제해요.';
+document.querySelector('.pay-secure').remove();
 const summary = document.querySelector('.pay-summary');
 summary.lastElementChild.remove();
 summary.prepend(summaryRow('상품명', '', 'toss-product'), summaryRow('결제수단', '토스페이'));

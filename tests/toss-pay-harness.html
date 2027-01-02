@@ -150,6 +150,7 @@
       }
     }
     check(!titles.includes('FORBIDDEN'), 'words of the other payment method were visible');
+    check(!document.querySelector('.pay-secure') && !document.querySelector('main').textContent.includes('토스페이로 결제해요'), 'sentence under the button');
     report({ ok: true });
   } catch (error) {
     report({ harnessError: error.message });
