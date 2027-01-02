@@ -4,13 +4,20 @@
 'use strict';
 (async () => {
   const scenario = new URLSearchParams(location.search).get('s');
-  const selected = scenario.startsWith('toss-selected-');
+  const selected = scenario.startsWith('toss-selected-') || scenario.startsWith('toss-watch-');
+  // The checkout is open and the order changes, or the network fails, behind it.
+  const watching = scenario.startsWith('toss-watch-');
+  let server = 'pending';
+  let hidden = false;
+  let held = null;
   const session = '08ccf8b3-d580-4dc3-a30d-36163a314195';
   // Back from Toss Pay while the order is still pending: the page reads it again until it settles or a minute passes.
   const waiting = ['toss-pending', 'toss-offline', 'toss-selected-later', 'toss-selected-later-refund', 'toss-selected-later-cancelled',
+    'toss-selected-app-cancelled-return', 'toss-selected-app-cancelled-paid',
     'toss-cancel', 'toss-cancel-later', 'toss-cancel-paid'].includes(scenario);
   const calls = [];
   const titles = [];
+  const INVALID = '유효하지 않은 결제창이에요';
   const check = (condition, message) => { if (!condition) throw new Error(message); };
   const realTimeout = window.setTimeout.bind(window);
   const wait = () => new Promise(resolve => realTimeout(resolve, 100));
@@ -29,12 +36,16 @@
     if (selected) query += '&character_id=1&character_name=ignored';
     if (scenario === 'toss-selected-return') query += '&result=return';
     history.replaceState(null, '', location.pathname + query);
-    if (waiting) {
+    if (watching) Object.defineProperty(document, 'hidden', { configurable: true, get: () => hidden });
+    if (waiting || watching) {
       // Only the page's clock runs faster.
+      const speed = scenario === 'toss-watch-budget' ? 200 : 40;
       const start = Date.now();
       const now = Date.now.bind(Date);
-      Date.now = () => start + (now() - start) * 40;
-      window.setTimeout = (run, delay, ...args) => realTimeout(run, delay / 40, ...args);
+      Date.now = () => start + (now() - start) * speed;
+      window.setTimeout = (run, delay, ...args) => realTimeout(run, delay / speed, ...args);
+      const realInterval = window.setInterval.bind(window);
+      if (scenario === 'toss-watch-budget') window.setInterval = (run, delay, ...args) => realInterval(run, delay / speed, ...args);
     }
     const seen = () => {
       const text = document.querySelector('main').innerText;
@@ -44,13 +55,20 @@
     new MutationObserver(seen).observe(document.querySelector('main'), { subtree: true, childList: true, attributes: true, characterData: true });
     seen();
     window.fetch = async (url, options) => {
-      calls.push({ url, options });
+      calls.push({ url, options, at: Date.now() });
+      if (watching && calls.length > 1) {
+        if (server === 'offline') throw new TypeError('offline');
+        if (server === 'limited') return Response.json({ error: { code: 'PAYMENT_RATE_LIMITED' } }, { status: 429 });
+        if (server === 'held') await new Promise(resolve => { held = resolve; });
+        if (server === 'race' && url.endsWith('/start')) return Response.json({ error: { code: 'ORDER_EXPIRED' } }, { status: 409 });
+      }
       if (scenario === 'toss-offline' && calls.length > 1) throw new TypeError('offline');
       const order = {
         order_id: '0f0e0d0c-0b0a-4909-8807-060504030201', amount: 1900, currency: 'KRW',
         order_name: '동물 위젯 뽑기 1회', expires_at: new Date(Date.now() + 900000).toISOString(),
         status: scenario === 'toss-return' ? 'fulfilled' : 'pending'
       };
+      if (watching) order.expires_at = new Date(calls[0].at + 900000).toISOString();
       if (scenario === 'toss-amount') order.amount = 1;
       if (scenario === 'toss-expiry') order.expires_at = new Date(Date.now() - 1000).toISOString();
       if (scenario === 'toss-refund') order.status = 'refund_required';
@@ -65,8 +83,13 @@
         if (scenario === 'toss-selected-invalid-name') order.character_name = '';
         if (scenario === 'toss-selected-refund') order.status = 'refund_required';
         if (scenario === 'toss-selected-cancelled') order.status = 'expired';
+        if (scenario.startsWith('toss-selected-app-cancelled')) order.status = 'expired';
+        if (watching && calls.length > 1) {
+          order.status = { expired: 'expired', fulfilled: 'fulfilled', held: 'expired' }[server] ?? 'pending';
+          if (server === 'race' && calls.some(call => call.url.endsWith('/start'))) order.status = 'expired';
+        }
         if (waiting && calls.length > 2) {
-          order.status = { 'toss-selected-later': 'fulfilled', 'toss-selected-later-refund': 'refund_required' }[scenario] ?? 'expired';
+          order.status = { 'toss-selected-later': 'fulfilled', 'toss-selected-later-refund': 'refund_required', 'toss-selected-app-cancelled-paid': calls.length > 3 ? 'fulfilled' : 'expired' }[scenario] ?? 'expired';
         }
       }
       if (scenario === 'toss-cancel-later' && calls.length > 2) order.status = 'expired';
@@ -85,7 +108,8 @@
       for (let attempt = 0; attempt < 60 && titles.length < 2; attempt += 1) await wait();
       const final = {
         'toss-selected-later': '결제가 완료됐어요', 'toss-selected-later-refund': '자동으로 전액 환불될 예정이에요',
-        'toss-selected-later-cancelled': '주문 시간이 지났어요',
+        'toss-selected-later-cancelled': INVALID, 'toss-selected-app-cancelled-return': INVALID,
+        'toss-selected-app-cancelled-paid': '결제가 완료됐어요',
         'toss-cancel-later': '결제가 취소됐어요', 'toss-cancel-paid': '결제가 완료됐어요'
       }[scenario] ?? '아직 결제 결과를 확인하지 못했어요';
       check(titles.length === 2 && titles[1] === final, 'final screen ' + titles.join('|'));
@@ -100,6 +124,99 @@
       const before = calls.length;
       await wait(); await wait();
       check(calls.length === before, 'stopped reading');
+    } else if (watching) {
+      const reads = () => calls.filter(call => call.url.includes('/checkout?')).length;
+      const starts = () => calls.length - reads();
+      const title = () => id('pay-notice').hidden ? '' : id('pay-notice-title').textContent;
+      const until = async (done, message) => {
+        for (let attempt = 0; attempt < 60 && !done(); attempt += 1) await wait();
+        check(done(), message);
+      };
+      const agree = () => { id('pay-consent-purchase').click(); id('pay-consent-terms').click(); };
+      const invalid = async () => {
+        await until(() => title(), 'no notice');
+        check(title() === INVALID && id('pay-notice-text').textContent.includes('Twigly 앱에서 다시 구매해 주세요'), 'invalid notice ' + title());
+        check(id('pay-checkout').hidden && id('pay-submit').offsetParent === null && id('pay-consent-all').offsetParent === null, 'button and consent left');
+        check(id('pay-retry').hidden, 'retry');
+        const before = calls.length;
+        await wait(); await wait(); await wait();
+        check(calls.length === before, 'still reading');
+      };
+      const gaps = () => calls.slice(1).map((call, index) => call.at - calls[index].at);
+      check(!id('pay-checkout').hidden && (calls.length === 1 || scenario === 'toss-watch-budget'), 'open checkout');
+      if (scenario === 'toss-watch-cancelled') {
+        await until(() => reads() >= 4, 'repeated reads');
+        check(gaps().every(gap => gap >= 4900) && !title(), 'read too often ' + gaps());
+        server = 'expired';
+        await invalid();
+      } else if (scenario === 'toss-watch-paid') {
+        server = 'fulfilled';
+        await until(() => title(), 'no notice');
+        check(title() === '결제가 완료됐어요' && id('pay-notice-text').textContent.includes('치즈냥'), 'paid notice');
+      } else if (scenario === 'toss-watch-offline' || scenario === 'toss-watch-limited') {
+        server = scenario.slice('toss-watch-'.length);
+        agree();
+        await until(() => reads() >= 3, 'reads after a failure');
+        check(gaps()[1] >= 59000, 'pause after a failure ' + gaps());
+        check(!title() && !id('pay-submit').disabled, 'closed by a failed read');
+        server = 'expired';
+        await invalid();
+      } else if (scenario === 'toss-watch-hidden') {
+        hidden = true;
+        document.dispatchEvent(new Event('visibilitychange'));
+        server = 'expired';
+        for (let attempt = 0; attempt < 5; attempt += 1) await wait();
+        check(reads() === 1 && !title(), 'read while hidden');
+        hidden = false;
+        document.dispatchEvent(new Event('visibilitychange'));
+        check(reads() === 2, 'read at once');
+        await invalid();
+      } else if (scenario === 'toss-watch-pay-cancelled') {
+        agree();
+        server = 'expired';
+        id('pay-submit').click();
+        await invalid();
+        check(starts() === 0, 'started a cancelled order');
+      } else if (scenario === 'toss-watch-pay-race') {
+        agree();
+        server = 'race';
+        id('pay-submit').click();
+        await invalid();
+        check(starts() === 1, 'start');
+      } else if (scenario === 'toss-watch-pay-busy') {
+        // An answer that arrives after the click belongs to the watch and must not replace the screen.
+        server = 'held';
+        await until(() => held, 'read on its way');
+        const late = held;
+        held = null;
+        agree();
+        id('pay-submit').click();
+        await until(() => held, 'read before paying');
+        late();
+        await wait(); await wait();
+        document.dispatchEvent(new Event('visibilitychange'));
+        check(!title() && id('pay-submit').disabled && reads() === 3, 'replaced while paying');
+        server = 'pending';
+        held();
+        await until(() => title(), 'no notice');
+        check(title() === '결제창을 열지 못했어요' && starts() === 1, 'start after the read');
+      } else if (scenario === 'toss-watch-budget') {
+        // A whole order left open: three visible windows and the reads after paying stay below 600 an hour.
+        await until(() => title(), 'no notice at the end of the order');
+        check(title() === INVALID, 'end of the order');
+        check(reads() > 100 && reads() <= 182 && reads() * 3 + 31 < 600, 'number of reads ' + reads());
+        const before = reads();
+        await wait(); await wait();
+        check(reads() === before, 'still reading');
+      } else if (scenario === 'toss-watch-back') {
+        server = 'expired';
+        window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true }));
+        for (let attempt = 0; attempt < 5; attempt += 1) await wait();
+        check(reads() === 1, 'read after leaving');
+        window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
+        check(reads() === 2, 'read on return');
+        await invalid();
+      } else throw new Error('unknown scenario');
     } else if (scenario === 'toss-invalid') {
       check(calls.length === 0 && !id('pay-notice').hidden, 'invalid session');
     } else {
@@ -132,13 +249,14 @@
         button.click();
         button.click();
         for (let attempt = 0; attempt < 50 && id('pay-notice').hidden; attempt += 1) await wait();
-        check(calls.length === 2 && calls[1].url.endsWith('/tosspay/start'), 'start request');
-        check(calls[1].options.method === 'POST' && calls[1].options.body === JSON.stringify({ session_id: session }), 'start body');
+        // The order is read right before paying, and again when the payment window cannot open.
+        check(calls.length === 4 && [1, 3].every(index => calls[index].url.includes('/tosspay/checkout?')) && calls[2].url.endsWith('/tosspay/start'), 'start request');
+        check(calls[2].options.method === 'POST' && calls[2].options.body === JSON.stringify({ session_id: session }), 'start body');
         check(!id('pay-notice').hidden && id('pay-notice-title').textContent === '결제창을 열지 못했어요', 'blocked URL');
       } else {
         const expected = {
           'toss-return': '결제가 완료됐어요', 'toss-selected-cancelled': '결제가 취소됐어요',
-          'toss-amount': '결제 정보를 확인하지 못했어요', 'toss-expiry': '주문 시간이 지났어요', 'toss-refund': '자동으로 전액 환불될 예정이에요',
+          'toss-amount': '결제 정보를 확인하지 못했어요', 'toss-expiry': INVALID, 'toss-selected-app-cancelled': INVALID, 'toss-refund': '자동으로 전액 환불될 예정이에요',
           'toss-selected-return': '결제가 완료됐어요', 'toss-selected-refund': '자동으로 전액 환불될 예정이에요',
           'toss-selected-missing': '결제 정보를 확인하지 못했어요', 'toss-selected-range': '결제 정보를 확인하지 못했어요',
           'toss-selected-mismatch': '결제 정보를 확인하지 못했어요', 'toss-selected-invalid-name': '결제 정보를 확인하지 못했어요'
