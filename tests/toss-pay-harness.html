@@ -7,7 +7,8 @@
   const selected = scenario.startsWith('toss-selected-');
   const session = '08ccf8b3-d580-4dc3-a30d-36163a314195';
   // Back from Toss Pay while the order is still pending: the page reads it again until it settles or a minute passes.
-  const waiting = ['toss-pending', 'toss-offline', 'toss-selected-later', 'toss-selected-later-refund', 'toss-selected-later-cancelled'].includes(scenario);
+  const waiting = ['toss-pending', 'toss-offline', 'toss-selected-later', 'toss-selected-later-refund', 'toss-selected-later-cancelled',
+    'toss-cancel', 'toss-cancel-later', 'toss-cancel-paid'].includes(scenario);
   const calls = [];
   const titles = [];
   const check = (condition, message) => { if (!condition) throw new Error(message); };
@@ -23,8 +24,8 @@
     document.body.replaceChildren(...page.body.children);
     let query = '?toss_session=' + session;
     if (scenario === 'toss-invalid') query += '&payment_id=bad';
-    if (waiting || scenario === 'toss-return') query += '&result=return';
-    if (scenario === 'toss-cancel' || scenario === 'toss-selected-cancelled') query += '&result=cancel';
+    if (waiting && !scenario.startsWith('toss-cancel') || scenario === 'toss-return') query += '&result=return';
+    if (scenario.startsWith('toss-cancel') || scenario === 'toss-selected-cancelled') query += '&result=cancel';
     if (selected) query += '&character_id=1&character_name=ignored';
     if (scenario === 'toss-selected-return') query += '&result=return';
     history.replaceState(null, '', location.pathname + query);
@@ -68,6 +69,8 @@
           order.status = { 'toss-selected-later': 'fulfilled', 'toss-selected-later-refund': 'refund_required' }[scenario] ?? 'expired';
         }
       }
+      if (scenario === 'toss-cancel-later' && calls.length > 2) order.status = 'expired';
+      if (scenario === 'toss-cancel-paid' && calls.length > 2) order.status = 'fulfilled';
       return Response.json(url.endsWith('/start') ? { checkout_url: 'https://invalid.example/' } : order);
     };
     const script = document.createElement('script');
@@ -82,12 +85,14 @@
       for (let attempt = 0; attempt < 60 && titles.length < 2; attempt += 1) await wait();
       const final = {
         'toss-selected-later': '결제가 완료됐어요', 'toss-selected-later-refund': '자동으로 전액 환불될 예정이에요',
-        'toss-selected-later-cancelled': '주문 시간이 지났어요'
+        'toss-selected-later-cancelled': '주문 시간이 지났어요',
+        'toss-cancel-later': '결제가 취소됐어요', 'toss-cancel-paid': '결제가 완료됐어요'
       }[scenario] ?? '아직 결제 결과를 확인하지 못했어요';
       check(titles.length === 2 && titles[1] === final, 'final screen ' + titles.join('|'));
       check(!id('pay-notice').querySelector('.pay-spinner'), 'spinner left');
       check(calls.every(call => call.url.includes('/tosspay/checkout?session_id=')), 'only reads');
       if (scenario === 'toss-pending') check(calls.length > 10 && calls.length <= 32, 'number of reads ' + calls.length);
+      if (scenario === 'toss-cancel') check(calls.length > 4 && calls.length <= 12, 'number of reads after cancel ' + calls.length);
       if (scenario === 'toss-offline') check(calls.length === 4, 'offline reads');
       if (scenario === 'toss-selected-later') check(id('pay-notice-text').textContent.includes('치즈냥 위젯을 계정에 지급했어요'), 'granted widget');
       const stopped = final === '아직 결제 결과를 확인하지 못했어요';
@@ -132,7 +137,7 @@
         check(!id('pay-notice').hidden && id('pay-notice-title').textContent === '결제창을 열지 못했어요', 'blocked URL');
       } else {
         const expected = {
-          'toss-return': '결제가 완료됐어요', 'toss-cancel': '결제가 취소됐어요', 'toss-selected-cancelled': '결제가 취소됐어요',
+          'toss-return': '결제가 완료됐어요', 'toss-selected-cancelled': '결제가 취소됐어요',
           'toss-amount': '결제 정보를 확인하지 못했어요', 'toss-expiry': '주문 시간이 지났어요', 'toss-refund': '자동으로 전액 환불될 예정이에요',
           'toss-selected-return': '결제가 완료됐어요', 'toss-selected-refund': '자동으로 전액 환불될 예정이에요',
           'toss-selected-missing': '결제 정보를 확인하지 못했어요', 'toss-selected-range': '결제 정보를 확인하지 못했어요',

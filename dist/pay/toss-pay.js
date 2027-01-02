@@ -14,6 +14,7 @@ const STOPPED = ['아직 결제 결과를 확인하지 못했어요', '다시 �
 const CANCELLED = ['결제가 취소됐어요', 'Twigly 앱에서 주문 상태를 확인해 주세요.'];
 const CHECK_INTERVAL = 2000;
 const CHECK_LIMIT = 60000;
+const CANCEL_CHECK_LIMIT = 20000;
 
 const $ = id => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -108,11 +109,11 @@ function settled(order) {
   return null;
 }
 
-// Back from Toss Pay before the payment was recorded: reading the order again never starts or approves a payment.
+// Back from Toss Pay, paid or cancelled, before the server recorded which: reading the order again never starts or approves a payment.
 async function waitForResult() {
   notice('결제를 확인하고 있어요', '다시 결제하지 말고 잠시 기다려 주세요. Twigly 앱에서도 결과를 확인할 수 있어요.');
   $('pay-notice').prepend(spinner);
-  const end = Date.now() + CHECK_LIMIT;
+  const end = Date.now() + (result === 'cancel' ? CANCEL_CHECK_LIMIT : CHECK_LIMIT);
   let failures = 0;
   while (Date.now() < end && failures < 3) {
     await new Promise(resolve => setTimeout(resolve, CHECK_INTERVAL));
@@ -137,8 +138,7 @@ async function checkout() {
     delivery.textContent = selected ? purchaseDelivery : '결제 확인 즉시 뽑기 1회가 진행되고 동물 위젯이 계정에 반영됩니다.';
     const final = settled(order);
     if (final) return notice(...final);
-    if (result === 'return') return waitForResult();
-    if (result === 'cancel') return notice(...CANCELLED);
+    if (result === 'return' || result === 'cancel') return waitForResult();
     if (Date.now() >= expiresAt) return notice(...NOTICES.expired);
     $('pay-order-name').textContent = selected ? order.character_name : order.order_name;
     if (selected) showPhoto(order.character_id);
