@@ -14,6 +14,7 @@
 .pay-item{display:flex;align-items:center;gap:16px}
 .pay-item-icon{display:grid;place-items:center;width:56px;height:56px;border-radius:12px;background:var(--soft);color:var(--green-accessible);flex-shrink:0}
 .pay-item-icon svg{display:block}
+.pay-item-photo{display:block;width:84px;height:112px;border-radius:10px;object-fit:cover;flex-shrink:0}
 .pay-item-text{min-width:0}
 .pay-item-name{font-size:17px;font-weight:700;color:var(--ink);overflow-wrap:anywhere}
 .pay-item-desc{margin-top:2px;font-size:14px;color:var(--muted)}
@@ -75,6 +76,7 @@
 .pay-secure svg{display:block;color:var(--green-accessible)}
 /* Result screens */
 .pay-result{text-align:center;padding:44px 32px}
+.pay-result .pay-spinner{margin:0 auto 18px}
 .pay-result p{font-size:16px;line-height:1.75;color:var(--ink)}
 .pay-result-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:12px;margin-top:24px}
 .pay-result-actions .button{min-height:48px}
@@ -84,5 +86,5 @@
 .pay-business-heading{margin:0 0 0 auto;width:60%;text-align:right;font-size:12px;font-weight:600;letter-spacing:0;color:var(--muted)}
 .pay-body .pay-business .footer-business-details{padding-top:4px}
 @media(max-width:760px){.pay-business-heading{width:100%}}
-@media(max-width:560px){.pay-odds{padding:12px}.pay-odds-table th,.pay-odds-table td{padding:6px 8px}.pay-main{padding:28px 0 48px}.pay-title{font-size:24px;margin-bottom:18px}.pay-card{padding:22px 18px}.pay-item-icon{width:48px;height:48px}.pay-amount{font-size:21px!important}.pay-consents{padding:4px 12px 12px!important}.pay-consent-detail{margin-left:0}.pay-result{padding:32px 18px}}
+@media(max-width:560px){.pay-odds{padding:12px}.pay-odds-table th,.pay-odds-table td{padding:6px 8px}.pay-main{padding:28px 0 48px}.pay-title{font-size:24px;margin-bottom:18px}.pay-card{padding:22px 18px}.pay-item-icon{width:48px;height:48px}.pay-item-photo{width:72px;height:96px}.pay-amount{font-size:21px!important}.pay-consents{padding:4px 12px 12px!important}.pay-consent-detail{margin-left:0}.pay-result{padding:32px 18px}}
 @media(prefers-reduced-motion:reduce){.pay-spinner{animation:none}}
