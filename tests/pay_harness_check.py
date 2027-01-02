@@ -260,7 +260,10 @@ for name in ("consent", "invalid", "return", "pending", "cancel", "expiry", "amo
              "selected-consent", "selected-return", "selected-missing", "selected-range",
              "selected-mismatch", "selected-invalid-name", "selected-refund", "offline", "selected-later",
              "selected-later-refund", "selected-later-cancelled", "selected-cancelled",
-             "cancel-later", "cancel-paid"):
+             "cancel-later", "cancel-paid", "selected-app-cancelled", "selected-app-cancelled-return",
+             "selected-app-cancelled-paid", "watch-budget",
+             "watch-cancelled", "watch-paid", "watch-offline", "watch-limited", "watch-hidden",
+             "watch-pay-cancelled", "watch-pay-race", "watch-pay-busy", "watch-back"):
     CHECKS["toss-" + name] = [lambda result: result.get("ok") is True]
 
 
